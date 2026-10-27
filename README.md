@@ -90,10 +90,9 @@ Everyone must be able to explain their part. Suggested split, following the prop
 
 | Member | Owns | Be ready to explain |
 |---|---|---|
-| Yanawut (DB design) | `sql/01-03`, ERD | tables + PK/FK, CHECK constraints, the two triggers, `event_standings`, `advance_winner`, least-privilege account |
+| Yanawut (DB design + prototype features) | `sql/01-03`, ERD, `public/players.html`, result form in `public/admin.html`, `saveResult` / `transfer` / `compare` / `leaderboard` | tables + PK/FK, CHECK constraints, the two triggers, `event_standings`, `advance_winner`, least-privilege account; player profile + compare, top players, entering maps and stats in one transaction, player transfer (these features come from the prototype Yanawut built) |
 | Nuttapong (backend) | `routes/`, `controllers/`, `utils/http.js` | a request from route to SQL, `?` placeholders, validation, FK errors -> 409, transactions in player create/delete and match save |
 | Hebi (frontend) | `public/` | `api()` helper, how pages call the API, filters, bracket drawing, login dialog |
-| Teammate who built the tournament prototype | `public/players.html`, result form in `public/admin.html`, `saveResult` + `transfer` + `compare` + `leaderboard` | player profile + compare, top players, entering maps and stats in one transaction, player transfer (these features come from their prototype) |
 | John (PM) | `server.js`, `db.js`, `middleware/auth.js`, `utils/passwords.js` | sessions, 3 roles, password hashing, `.env`, the overall flow; runs the demo script above |
 
 ## 10. Notes
