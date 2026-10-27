@@ -1,0 +1,96 @@
+erDiagram
+    direction LR
+    events {
+        int id PK
+        varchar(150) name
+        date start_date
+        date end_date "nullable"
+    }
+    event_stages {
+        int id PK
+        int event_id FK
+        varchar(50) name
+        varchar(20) format
+    }
+    event_teams {
+        int event_id PK, FK
+        int team_id PK, FK
+        varchar(255) seed
+        varchar(50) status
+    }
+    teams {
+        int id PK
+        varchar(100) name
+        varchar(255) logo_url "nullable"
+    }
+    players {
+        int id PK
+        varchar(100) real_name
+        varchar(50) handle
+    }
+    roster_membership {
+        int id PK
+        int player_id FK
+        int team_id FK
+        varchar(45) role
+        date joined_at
+        date left_at "nullable"
+    }
+    matches {
+        int id PK
+        int stage_id FK
+        int team1_id FK "nullable = TBD"
+        int team2_id FK "nullable = TBD"
+        varchar(20) format
+        smallint team1_score
+        smallint team2_score
+        int winner_team_id FK "nullable"
+        varchar(20) status
+        timestamp scheduled_at
+        tinyint bracket_round "nullable"
+        tinyint bracket_slot "nullable"
+    }
+    match_games {
+        int id PK
+        int match_id FK
+        varchar(50) map_name
+        smallint team1_rounds
+        smallint team2_rounds
+        int winner_team_id FK
+        int duration_seconds
+    }
+    player_game_stats {
+        int id PK
+        int game_id FK
+        int player_id FK
+        int team_id FK
+        int kills
+        int deaths
+        int assists
+        decimal adr "(5,1)"
+        decimal headshot_percentage "(5,2)"
+        int avg_score
+        decimal rating "(5,2)"
+    }
+    users {
+        int id PK
+        varchar(100) username UK
+        varchar(255) password_hash
+        enum role "developer / admin / user"
+        timestamp created_at
+    }
+
+    events ||--o{ event_stages : "has"
+    events ||--o{ event_teams : "enrolls"
+    teams ||--o{ event_teams : "enters"
+    event_stages ||--o{ matches : "schedules"
+    teams ||--o{ matches : "team 1"
+    teams ||--o{ matches : "team 2"
+    teams |o--o{ matches : "wins"
+    matches ||--o{ match_games : "consists of"
+    teams ||--o{ match_games : "wins map"
+    players ||--o{ roster_membership : "joins"
+    teams ||--o{ roster_membership : "rosters"
+    match_games ||--o{ player_game_stats : "records"
+    players ||--o{ player_game_stats : "performs"
+    teams ||--o{ player_game_stats : "represents"

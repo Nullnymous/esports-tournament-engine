@@ -1,0 +1,19 @@
+{
+  "theme": "base",
+  "themeVariables": {
+    "fontFamily": "Inter, Arial, sans-serif",
+    "fontSize": "15px",
+    "primaryColor": "#dfe6f5",
+    "primaryTextColor": "#20242b",
+    "primaryBorderColor": "#173a8a",
+    "lineColor": "#3c5a9e",
+    "textColor": "#20242b",
+    "attributeBackgroundColorOdd": "#ffffff",
+    "attributeBackgroundColorEven": "#f4f6fa"
+  },
+  "er": {
+    "layoutDirection": "LR",
+    "entityPadding": 12,
+    "minEntityWidth": 120
+  }
+}

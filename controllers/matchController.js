@@ -1,0 +1,182 @@
+// controllers/matchController.js
+const pool = require('../db');
+const { toId, toCount, fail, isFkInUse, isFkMissing, isCheckFailed, isSignal, isDuplicate } = require('../utils/http');
+
+const STATUSES = ['scheduled', 'live', 'finished'];
+const FORMATS = ['BO1', 'BO3', 'BO5'];
+
+function checkMatch(body, partial) {
+  if (!partial) {
+    if (!toId(body.stage_id)) return 'Please choose a stage.';
+    if (!toId(body.team1_id) || !toId(body.team2_id)) return 'Please choose both teams.';
+    if (Number(body.team1_id) === Number(body.team2_id)) return 'A team cannot play against itself.';
+  }
+  if (body.format !== undefined && !FORMATS.includes(body.format)) return 'Format must be BO1, BO3 or BO5.';
+  // bracket position is optional, but round and slot go together
+  const hasRound = body.bracket_round !== undefined && body.bracket_round !== null && body.bracket_round !== '';
+  const hasSlot = body.bracket_slot !== undefined && body.bracket_slot !== null && body.bracket_slot !== '';
+  if (hasRound !== hasSlot) return 'Give both the bracket round and the slot, or neither.';
+  if (hasRound) {
+    const r = toId(body.bracket_round);
+    const sl = toId(body.bracket_slot);
+    if (!r || r > 4) return 'Bracket round must be 1 to 4.';
+    if (!sl || sl > 8) return 'Bracket slot must be 1 to 8.';
+  }
+  if (body.status !== undefined && !STATUSES.includes(body.status)) return 'Status must be scheduled, live or finished.';
+  for (const f of ['team1_score', 'team2_score']) {
+    if (body[f] !== undefined && (toCount(body[f]) === null || Number(body[f]) > 5)) {
+      return 'Scores must be whole numbers from 0 to 5.';
+    }
+  }
+  if (body.scheduled_at !== undefined && body.scheduled_at !== null && body.scheduled_at !== ''
+      && !/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(body.scheduled_at)) {
+    return 'Time must look like 2026-11-08 18:00.';
+  }
+  return null;
+}
+
+// the trigger / CHECK errors -> friendly 400 messages
+function dbProblem(err) {
+  if (isSignal(err)) return err.sqlMessage;          // our own text from SIGNAL, safe to show
+  if (isCheckFailed(err)) return 'A team cannot play against itself, and scores cannot be negative.';
+  if (isDuplicate(err)) return 'That bracket round and slot already has a match in this stage.';
+  return null;
+}
+
+// GET /matches   GET /matches?event_id=1
+exports.list = async (req, res) => {
+  let sql = `SELECT m.id, e.id AS event_id, e.name AS event, s.name AS stage, m.format,
+                    m.team1_id, t1.name AS team1, m.team2_id, t2.name AS team2,
+                    m.team1_score, m.team2_score, w.name AS winner, m.status, m.scheduled_at,
+                    m.bracket_round, m.bracket_slot
+               FROM matches m
+               JOIN event_stages s ON s.id = m.stage_id
+               JOIN events e       ON e.id = s.event_id
+               LEFT JOIN teams t1  ON t1.id = m.team1_id      -- NULL team = TBD in a bracket
+               LEFT JOIN teams t2  ON t2.id = m.team2_id
+               LEFT JOIN teams w   ON w.id = m.winner_team_id`;
+  const params = [];
+  if (req.query.event_id) {
+    const eventId = toId(req.query.event_id);
+    if (!eventId) return res.status(400).json({ error: 'event_id must be a positive whole number.' });
+    sql += ' WHERE e.id = ?';
+    params.push(eventId);
+  }
+  sql += ' ORDER BY m.scheduled_at IS NULL, m.scheduled_at, m.id';
+  try {
+    const [rows] = await pool.execute(sql, params);
+    res.json(rows);
+  } catch (err) {
+    fail(res, err);
+  }
+};
+
+// GET /matches/:id  -> match + maps + player stats
+exports.getOne = async (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Match id must be a positive whole number.' });
+  try {
+    const [matches] = await pool.execute(
+      `SELECT m.id, m.format, m.status, m.scheduled_at, m.team1_score, m.team2_score,
+              t1.name AS team1, t2.name AS team2, w.name AS winner
+         FROM matches m
+         LEFT JOIN teams t1 ON t1.id = m.team1_id
+         LEFT JOIN teams t2 ON t2.id = m.team2_id
+         LEFT JOIN teams w ON w.id = m.winner_team_id
+        WHERE m.id = ?`, [id]);
+    if (matches.length === 0) return res.status(404).json({ error: 'Match not found.' });
+
+    const [games] = await pool.execute(
+      `SELECT g.id, g.map_name, g.team1_rounds, g.team2_rounds, t.name AS winner, g.duration_seconds
+         FROM match_games g LEFT JOIN teams t ON t.id = g.winner_team_id
+        WHERE g.match_id = ? ORDER BY g.id`, [id]);
+    const [stats] = await pool.execute(
+      `SELECT g.map_name, p.handle, t.name AS team, st.kills, st.deaths, st.assists, st.adr, st.rating
+         FROM player_game_stats st
+         JOIN match_games g ON g.id = st.game_id
+         JOIN players p     ON p.id = st.player_id
+         JOIN teams t       ON t.id = st.team_id
+        WHERE g.match_id = ?
+        ORDER BY g.id, st.rating DESC`, [id]);
+
+    res.json({ ...matches[0], games, stats });
+  } catch (err) {
+    fail(res, err);
+  }
+};
+
+// POST /matches  { stage_id, team1_id, team2_id, format?, scheduled_at? }
+exports.create = async (req, res) => {
+  const problem = checkMatch(req.body, false);
+  if (problem) return res.status(400).json({ error: problem });
+  try {
+    const [r] = await pool.execute(
+      `INSERT INTO matches (stage_id, team1_id, team2_id, format, status, scheduled_at, bracket_round, bracket_slot)
+       VALUES (?, ?, ?, ?, 'scheduled', ?, ?, ?)`,
+      [toId(req.body.stage_id), toId(req.body.team1_id), toId(req.body.team2_id),
+       req.body.format || 'BO3', req.body.scheduled_at || null,
+       toId(req.body.bracket_round), toId(req.body.bracket_slot)]);
+    res.status(201).json({ ok: true, id: r.insertId });
+  } catch (err) {
+    const msg = dbProblem(err);
+    if (msg) return res.status(400).json({ error: msg });
+    if (isFkMissing(err)) return res.status(404).json({ error: 'Stage or team not found.' });
+    fail(res, err);
+  }
+};
+
+// PATCH /matches/:id  any of { team1_score, team2_score, status, format, scheduled_at }
+// winner_team_id is NOT taken from the body - the trigger works it out
+exports.update = async (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Match id must be a positive whole number.' });
+  const problem = checkMatch(req.body, true);
+  if (problem) return res.status(400).json({ error: problem });
+
+  const sets = [];
+  const params = [];
+  if (req.body.team1_score !== undefined)  { sets.push('team1_score = ?');  params.push(Number(req.body.team1_score)); }
+  if (req.body.team2_score !== undefined)  { sets.push('team2_score = ?');  params.push(Number(req.body.team2_score)); }
+  if (req.body.status !== undefined)       { sets.push('status = ?');       params.push(req.body.status); }
+  if (req.body.format !== undefined)       { sets.push('format = ?');       params.push(req.body.format); }
+  if (req.body.scheduled_at !== undefined) { sets.push('scheduled_at = ?'); params.push(req.body.scheduled_at || null); }
+  if (sets.length === 0) return res.status(400).json({ error: 'Nothing to update.' });
+
+  // save the result and (for a bracket match) move the winner on, all or nothing
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    params.push(id);
+    const [r] = await conn.execute(`UPDATE matches SET ${sets.join(', ')} WHERE id = ?`, params);
+    if (r.affectedRows === 0) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Match not found.' });
+    }
+    if (req.body.status === 'finished') {
+      await conn.execute('CALL advance_winner(?)', [id]);   // does nothing for group matches
+    }
+    await conn.commit();
+    res.json({ ok: true, id });
+  } catch (err) {
+    await conn.rollback();
+    const msg = dbProblem(err);
+    if (msg) return res.status(400).json({ error: msg });
+    fail(res, err);
+  } finally {
+    conn.release();
+  }
+};
+
+// DELETE /matches/:id  -> 409 if maps were already recorded
+exports.remove = async (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Match id must be a positive whole number.' });
+  try {
+    const [r] = await pool.execute('DELETE FROM matches WHERE id = ?', [id]);
+    if (r.affectedRows === 0) return res.status(404).json({ error: 'Match not found.' });
+    res.json({ ok: true, id });
+  } catch (err) {
+    if (isFkInUse(err)) return res.status(409).json({ error: 'This match already has maps recorded.' });
+    fail(res, err);
+  }
+};

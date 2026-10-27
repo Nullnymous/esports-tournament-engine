@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MatchPoint</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Match<span>Point</span></h1>
+    <nav>
+      <a href="index.html" class="active">Tournaments</a>
+      <a href="bracket.html">Bracket</a>
+      <a href="admin.html" id="manageLink" class="hidden">Manage</a>
+    </nav>
+    <div id="who"></div>
+  </header>
+
+  <main>
+    <div class="event-bar single">
+      <div class="event-title">
+        <select id="eventSelect" aria-label="Choose an event"></select>
+        <div class="event-stats" id="eventInfo"></div>
+      </div>
+    </div>
+
+    <!-- featured match: latest result, or the next match if nothing is finished yet -->
+    <div id="featured"></div>
+
+    <div class="row">
+      <section class="card col-wide">
+        <h2>Matches</h2>
+        <div class="filters" id="filters"></div>
+        <div class="match-list" id="matchRows"></div>
+      </section>
+      <section class="card col-narrow">
+        <h2>Standings</h2>
+        <div class="bars" id="winBars" role="img"></div>
+        <div class="table-wrap"><table class="standings">
+          <thead><tr><th></th><th>Team</th><th class="num" title="Played">P</th><th class="num" title="Won">W</th><th class="num" title="Lost">L</th></tr></thead>
+          <tbody id="standingRows"></tbody>
+        </table></div>
+      </section>
+    </div>
+
+    <section class="card hidden" id="detailCard">
+      <h2 id="detailTitle"></h2>
+      <h3>Maps</h3>
+      <div class="maps" id="gameRows"></div>
+      <h3>Player stats</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Map</th><th>Player</th><th>Team</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">Assists</th><th class="num">ADR</th><th class="num">Rating</th></tr></thead>
+        <tbody id="statRows"></tbody>
+      </table></div>
+    </section>
+  </main>
+  <footer class="credits">Team icons by Lorc and Delapouite from <a href="https://game-icons.net" rel="noopener">game-icons.net</a>, licensed CC BY 3.0.</footer>
+  <div id="msg"></div>
+
+  <script src="common.js"></script>
+  <script>
+    const sel = document.getElementById('eventSelect');
+    const STATUS_TEXT = { scheduled: 'Scheduled', live: 'Live', finished: 'Final' };
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    // '2026-11-08 18:00:00' -> '8 Nov, 18:00'
+    function when(ts) {
+      if (!ts) return 'Time not set';
+      const [d, t] = ts.split(' ');
+      const [y, m, day] = d.split('-').map(Number);
+      return `${day} ${MONTHS[m - 1]}${t ? ', ' + t.slice(0, 5) : ''}`;
+    }
+    // winner / loser class for a team name in a finished match
+    const result = (m, name) => !m.winner ? '' : (m.winner === name ? 'won' : 'lost');
+
+    let refreshPicker = null;
+    async function loadEvents() {
+      await loadTeamLogos();
+      // soonest event first, so the page opens on the tournament that is coming up
+      const events = (await api('GET', '/events')).sort((a, b) => a.start_date.localeCompare(b.start_date));
+      sel.innerHTML = events.map((e) => `<option value="${e.id}"
+        data-sub="${esc(shortDate(e.start_date))}${e.end_date ? ' to ' + esc(shortDate(e.end_date)) : ''}, ${e.team_count} teams">${esc(e.name)}</option>`).join('');
+      // open on the first event that already has teams in it
+      const start = events.find((e) => e.team_count > 0) || events[0];
+      if (start) sel.value = start.id;
+      if (!refreshPicker) refreshPicker = eventPicker(sel); else refreshPicker();
+      if (start) await loadEvent(start.id);
+    }
+
+    // the big score plate at the top
+    function drawFeatured(matches) {
+      const done = matches.filter((m) => m.status !== 'scheduled');
+      const m = done.length ? done[done.length - 1] : matches[0];
+      const box = document.getElementById('featured');
+      if (!m) { box.innerHTML = ''; return; }
+
+      const played = m.status !== 'scheduled';
+      const caption = m.status === 'finished' ? `<b>Final</b> ${esc(m.stage)}, ${esc(m.format)}`
+        : m.status === 'live' ? `<b>Live now</b> ${esc(m.stage)}`
+        : `<b>Next match</b> ${esc(when(m.scheduled_at))}`;
+
+      box.innerHTML = `
+        <div class="scorebug" role="group" aria-label="${esc(m.team1 || 'TBD')} ${played ? m.team1_score : ''} versus ${esc(m.team2 || 'TBD')} ${played ? m.team2_score : ''}">
+          <div class="team left ${result(m, m.team1)}"><span>${esc(m.team1 || 'TBD')}</span>${teamBadge(m.team1)}</div>
+          <div class="score">${played ? `${m.team1_score}<i>:</i>${m.team2_score}` : '<i>vs</i>'}</div>
+          <div class="team right ${result(m, m.team2)}">${teamBadge(m.team2)}<span>${esc(m.team2 || 'TBD')}</span></div>
+        </div>
+        <p class="featured-caption">${caption}</p>`;
+    }
+
+    // one line under the event name: dates, teams, progress, maps
+    function drawStats(ev, matches) {
+      const done = matches.filter((m) => m.status === 'finished');
+      const pct = matches.length ? Math.round(done.length / matches.length * 100) : 0;
+      const maps = done.reduce((n, m) => n + m.team1_score + m.team2_score, 0);
+      const dates = shortDate(ev.start_date) + (ev.end_date ? ' to ' + shortDate(ev.end_date) : '');
+      document.getElementById('eventInfo').innerHTML = `
+        <span>${esc(dates)}</span>
+        <span>${ev.teams.length} teams</span>
+        <span class="stat-progress">${done.length} of ${matches.length} matches played
+          <span class="mini-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Matches played"><i style="width:${pct}%"></i></span>
+        </span>
+        <span>${maps} maps</span>`;
+    }
+
+    // hatched bars: wins per team, leader in blue. Same numbers as the table under it.
+    function drawWinBars(table) {
+      const el = document.getElementById('winBars');
+      const max = Math.max(1, ...table.map((t) => t.wins));
+      el.setAttribute('aria-label', 'Wins per team: ' + table.map((t) => `${t.team} ${t.wins}`).join(', '));
+      el.innerHTML = table.slice(0, 8).map((t, i) => `
+        <div class="bar ${i === 0 && t.wins > 0 ? 'lead' : ''}" tabindex="0">
+          <span class="tip">${esc(t.team)}: ${t.wins} won, ${t.losses} lost</span>
+          <div class="track">
+            <span class="val" style="bottom:calc(${t.wins / max * 82}% + 8px)">${t.wins}</span>
+            <div class="fill" style="height:${Math.max(2, t.wins / max * 82)}%"></div>
+          </div>
+          <span class="name">${esc(t.team.split(' ').map((w) => w[0]).join(''))}</span>
+        </div>`).join('');
+      el.classList.toggle('hidden', table.length === 0);
+    }
+
+    // ---------- match list: filters, date groups, relative time ----------
+    let allMatches = [];
+    let filter = { stage: 'All', status: 'All' };
+    const STATUS_FILTERS = {
+      All: () => true,
+      Upcoming: (m) => m.status !== 'finished',   // scheduled + live
+      Completed: (m) => m.status === 'finished',
+    };
+    const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    // '2026-11-01' -> 'Sun, 1 Nov 2026'
+    function dayTitle(d) {
+      const [y, m, day] = d.split('-').map(Number);
+      const wd = new Date(y, m - 1, day).getDay();
+      return `${DAYS[wd]}, ${day} ${MONTHS[m - 1]} ${y}`;
+    }
+
+    // '3d ago' for results, 'in 2d' for upcoming. Left out when it would not make sense.
+    function relative(m) {
+      if (!m.scheduled_at) return '';
+      const t = new Date(m.scheduled_at.replace(' ', 'T'));
+      const days = Math.round((t - new Date()) / 86400000);
+      if (m.status === 'scheduled' && days > 0) return `in ${days}d`;
+      if (m.status === 'scheduled' && days === 0) return 'today';
+      if (m.status === 'finished' && days < 0) return `${-days}d ago`;
+      return '';
+    }
+
+    function drawFilters() {
+      const stages = ['All', ...new Set(allMatches.map((m) => m.stage))];
+      const group = (label, key, values) => `
+        <div class="filter-group" role="group" aria-label="${label}">
+          <span class="filter-label">${label}</span>
+          ${values.map((v) => `<button type="button" class="chip ${filter[key] === v ? 'on' : ''}" aria-pressed="${filter[key] === v}" data-key="${key}" data-val="${esc(v)}">${esc(v)}</button>`).join('')}
+        </div>`;
+      const box = document.getElementById('filters');
+      box.innerHTML = group('Stage', 'stage', stages) + group('Status', 'status', Object.keys(STATUS_FILTERS));
+      box.querySelectorAll('.chip').forEach((b) => {
+        b.onclick = () => { filter[b.dataset.key] = b.dataset.val; drawFilters(); drawMatches(); };
+      });
+    }
+
+    function matchRow(m) {
+      const status = STATUS_TEXT[m.status] || m.status;
+      const rel = relative(m);
+      const time = m.scheduled_at ? m.scheduled_at.slice(11, 16) : 'Time not set';
+      return `
+        <div class="mrow ${m.status}" data-id="${m.id}" tabindex="0" role="listitem"
+             aria-label="${esc(m.team1 || 'TBD')} ${m.status === 'scheduled' ? 'versus' : m.team1_score + ' to ' + m.team2_score} ${esc(m.team2 || 'TBD')}, ${esc(status)}">
+          <div class="m-when"><span class="badge ${m.status}">${esc(status)}</span><span>${esc(time)}${rel ? `<em>${rel}</em>` : ''}</span></div>
+          <div class="m-team t1 ${result(m, m.team1)}"><span>${esc(m.team1 || 'TBD')}</span>${teamBadge(m.team1)}</div>
+          <div class="m-score">${m.status === 'scheduled' ? '<i>vs</i>' : `${m.team1_score}<i>:</i>${m.team2_score}`}</div>
+          <div class="m-team t2 ${result(m, m.team2)}">${teamBadge(m.team2)}<span>${esc(m.team2 || 'TBD')}</span></div>
+          <div class="m-info"><span>${esc(m.stage)}${m.bracket_round ? ', round ' + m.bracket_round : ''}</span><span>Best of ${esc(String(m.format).replace('BO', ''))}</span></div>
+        </div>`;
+    }
+
+    function drawMatches() {
+      const list = allMatches.filter((m) =>
+        (filter.stage === 'All' || m.stage === filter.stage) && STATUS_FILTERS[filter.status](m));
+
+      // group by day (list is already sorted by time, matches without a time come last)
+      const groups = [];
+      for (const m of list) {
+        const key = m.scheduled_at ? m.scheduled_at.slice(0, 10) : 'none';
+        let g = groups.find((x) => x.key === key);
+        if (!g) { g = { key, items: [] }; groups.push(g); }
+        g.items.push(m);
+      }
+
+      const box = document.getElementById('matchRows');
+      box.innerHTML = groups.map((g) => `
+        <h4 class="day">${g.key === 'none' ? 'Date not set' : dayTitle(g.key)}</h4>
+        <div role="list">${g.items.map(matchRow).join('')}</div>`).join('')
+        || (allMatches.length
+          ? '<p class="empty">No matches fit these filters. Choose All to see every match.</p>'
+          : '<p class="empty">No matches scheduled yet. Admins can add them on the Manage page.</p>');
+
+      box.querySelectorAll('.mrow').forEach((tr) => {
+        tr.onclick = () => showMatch(tr.dataset.id);
+        tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showMatch(tr.dataset.id); } };
+      });
+    }
+
+    async function loadEvent(id) {
+      document.getElementById('detailCard').classList.add('hidden');
+      const ev = await api('GET', `/events/${id}`);
+      allMatches = await api('GET', `/matches?event_id=${id}`);
+      filter = { stage: 'All', status: 'All' };   // new event, start unfiltered
+      drawFeatured(allMatches);
+      drawStats(ev, allMatches);
+      drawFilters();
+      drawMatches();
+
+      const table = await api('GET', `/events/${id}/standings`);
+      drawWinBars(table);
+      document.getElementById('standingRows').innerHTML = table.map((t, i) => `
+        <tr class="${i === 0 && t.wins > 0 ? 'leader' : ''}"><td>${i + 1}</td><td class="team-name"><span class="team-cell">${teamBadge(t.team)}${esc(t.team)}</span></td>
+          <td class="num">${t.played}</td><td class="num">${t.wins}</td><td class="num">${t.losses}</td></tr>`).join('')
+        || '<tr><td colspan="5" class="empty">No teams have joined this event yet.</td></tr>';
+    }
+
+    async function showMatch(id) {
+      const m = await api('GET', `/matches/${id}`);
+      document.getElementById('detailTitle').textContent =
+        `${m.team1} ${m.team1_score} : ${m.team2_score} ${m.team2}`;
+      document.getElementById('gameRows').innerHTML = m.games.map((g) => `
+        <div class="map ${g.winner === m.team1 ? 't1' : ''}">
+          <h4>${esc(g.map_name)}</h4>
+          <div class="rounds">${g.team1_rounds} : ${g.team2_rounds}</div>
+          <p>${esc(g.winner || 'No winner')} won${g.duration_seconds ? `, ${Math.round(g.duration_seconds / 60)} min` : ''}</p>
+        </div>`).join('') || '<p class="muted">No maps recorded for this match yet.</p>';
+      document.getElementById('statRows').innerHTML = m.stats.map((s) => `
+        <tr><td>${esc(s.map_name)}</td><td>${esc(s.handle)}</td><td>${esc(s.team)}</td>
+            <td class="num">${s.kills}</td><td class="num">${s.deaths}</td><td class="num">${s.assists}</td>
+            <td class="num">${s.adr ?? '–'}</td><td class="num">${s.rating ?? '–'}</td></tr>`).join('')
+        || '<tr><td colspan="8" class="empty">No player stats recorded for this match yet.</td></tr>';
+      const card = document.getElementById('detailCard');
+      card.classList.remove('hidden');
+      card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    sel.onchange = () => loadEvent(sel.value).catch((e) => showMsg(e.message, false));
+
+    setupLogin((user) => {
+      if (user && (user.role === 'admin' || user.role === 'developer')) {
+        document.getElementById('manageLink').classList.remove('hidden');
+      }
+    });
+    loadEvents().catch((e) => showMsg(e.message, false));
+  </script>
+</body>
+</html>

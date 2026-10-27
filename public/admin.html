@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MatchPoint - Manage</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Match<span>Point</span></h1>
+    <nav>
+      <a href="index.html">Tournaments</a>
+      <a href="bracket.html">Bracket</a>
+      <a href="admin.html" class="active">Manage</a>
+    </nav>
+    <div id="who"></div>
+  </header>
+
+  <main>
+    <div class="card" id="noAccess">
+      <h2>Manage</h2>
+      <p>Log in with an admin or developer account to add and edit tournament data.</p>
+    </div>
+
+    <div id="panel" class="hidden">
+      <div class="tabs" role="tablist" style="margin-bottom:20px">
+        <button data-tab="events" class="active">Events<span class="count" id="c-events"></span></button>
+        <button data-tab="teams">Teams<span class="count" id="c-teams"></span></button>
+        <button data-tab="players">Players<span class="count" id="c-players"></span></button>
+        <button data-tab="matches">Matches<span class="count" id="c-matches"></span></button>
+        <button data-tab="users" id="usersTabBtn" class="hidden">Users<span class="count" id="c-users"></span></button>
+      </div>
+
+      <!-- EVENTS -->
+      <section class="card tab" id="tab-events">
+        <h2>Events</h2>
+        <form class="inline" id="eventForm">
+          <input type="hidden" id="eventId">
+          <label class="field">Event name <input id="eventName" size="28"></label>
+          <label class="field">Starts <input id="eventStart" type="date"></label>
+          <label class="field">Ends (optional) <input id="eventEnd" type="date"></label>
+          <div class="field-actions">
+            <button type="submit" id="eventSave">Add event</button>
+            <button type="button" class="light" id="eventCancel">Clear</button>
+          </div>
+        </form>
+        <div class="table-wrap"><table>
+          <thead><tr><th>ID</th><th>Name</th><th>Starts</th><th>Ends</th><th class="num">Teams</th><th></th></tr></thead>
+          <tbody id="eventRows"></tbody>
+        </table></div>
+
+        <div id="eventExtra" class="hidden" style="margin-top:28px">
+          <h3 id="eventExtraTitle"></h3>
+          <form class="inline" id="stageForm">
+            <label class="field">New stage <input id="stageName" placeholder="Playoffs"></label>
+            <label class="field">Format <input id="stageFormat" placeholder="Single Elim"></label>
+            <button type="submit">Add stage</button>
+          </form>
+          <p class="muted" id="stageList"></p>
+          <form class="inline" id="eventTeamForm">
+            <label class="field">Team <select id="eventTeamSelect"></select></label>
+            <label class="field">Seed <input id="eventTeamSeed" size="5"></label>
+            <button type="submit">Add team to event</button>
+          </form>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Team</th><th>Seed</th><th>Status</th><th></th></tr></thead>
+            <tbody id="eventTeamRows"></tbody>
+          </table></div>
+        </div>
+      </section>
+
+      <!-- TEAMS -->
+      <section class="card tab hidden" id="tab-teams">
+        <h2>Teams</h2>
+        <form class="inline" id="teamForm">
+          <input type="hidden" id="teamId">
+          <label class="field">Team name <input id="teamName" size="28"></label>
+          <label class="field">Logo (optional) <input id="teamLogo" size="24" placeholder="/logos/tigers.svg"></label>
+          <div class="field-actions">
+            <button type="submit" id="teamSave">Add team</button>
+            <button type="button" class="light" id="teamCancel">Clear</button>
+          </div>
+        </form>
+        <div class="table-wrap"><table>
+          <thead><tr><th>ID</th><th>Team</th><th class="num">Players now</th><th></th></tr></thead>
+          <tbody id="teamRows"></tbody>
+        </table></div>
+      </section>
+
+      <!-- PLAYERS -->
+      <section class="card tab hidden" id="tab-players">
+        <h2>Players</h2>
+        <form class="inline" id="playerForm">
+          <input type="hidden" id="playerId">
+          <label class="field">Real name <input id="playerName"></label>
+          <label class="field">Handle <input id="playerHandle" size="12"></label>
+          <span id="playerTeamFields" class="field-actions">
+            <label class="field">Team <select id="playerTeam"></select></label>
+            <label class="field">Role <input id="playerRole" placeholder="IGL" size="10"></label>
+          </span>
+          <div class="field-actions">
+            <button type="submit" id="playerSave">Add player</button>
+            <button type="button" class="light" id="playerCancel">Clear</button>
+          </div>
+        </form>
+        <div class="table-wrap"><table>
+          <thead><tr><th>ID</th><th>Handle</th><th>Real name</th><th>Team</th><th>Role</th><th></th></tr></thead>
+          <tbody id="playerRows"></tbody>
+        </table></div>
+      </section>
+
+      <!-- MATCHES -->
+      <section class="card tab hidden" id="tab-matches">
+        <h2>Matches</h2>
+        <form class="inline" id="matchForm">
+          <label class="field">Stage <select id="matchStage"></select></label>
+          <label class="field">Team 1 <select id="matchTeam1"></select></label>
+          <label class="field">Team 2 <select id="matchTeam2"></select></label>
+          <label class="field">Format <select id="matchFormat"><option>BO1</option><option selected>BO3</option><option>BO5</option></select></label>
+          <label class="field">Start time <input id="matchTime" type="datetime-local"></label>
+          <label class="field">Bracket round <input id="matchRound" type="number" min="1" max="4" size="3" placeholder="-"></label>
+          <label class="field">Slot <input id="matchSlot" type="number" min="1" max="8" size="3" placeholder="-"></label>
+          <button type="submit">Add match</button>
+        </form>
+        <p class="muted">To record a result, enter the map score, set the status to finished and save. The winner fills in by itself, and in a bracket the winner moves to the next round. Leave round and slot empty for group matches.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>ID</th><th>Event and stage</th><th>Match</th><th>Score</th><th>Status</th><th>Winner</th><th></th></tr></thead>
+          <tbody id="matchRows"></tbody>
+        </table></div>
+      </section>
+
+      <!-- USERS (developer only) -->
+      <section class="card tab hidden" id="tab-users">
+        <h2>Users <span class="badge">Developer only</span></h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>ID</th><th>Username</th><th>Role</th><th>Created</th><th></th></tr></thead>
+          <tbody id="userRows"></tbody>
+        </table></div>
+      </section>
+    </div>
+  </main>
+  <div id="msg"></div>
+
+  <script src="common.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let teamsCache = [];
+
+    // run an action, show the result, reload the tab
+    async function run(action, okText, reload) {
+      try {
+        await action();
+        showMsg(okText);
+        await reload();
+        refreshCounts();
+      } catch (e) {
+        showMsg(e.message, false);
+      }
+    }
+
+    // ---------- tabs ----------
+    document.querySelectorAll('.tabs button').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tabs button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab').forEach((t) => t.classList.add('hidden'));
+        $('tab-' + btn.dataset.tab).classList.remove('hidden');
+        loaders[btn.dataset.tab]().catch((e) => showMsg(e.message, false));
+      };
+    });
+
+    // ---------- events ----------
+    async function loadEvents() {
+      const rows = await api('GET', '/events');
+      $('eventRows').innerHTML = rows.map((e) => `
+        <tr><td>${e.id}</td><td>${esc(e.name)}</td><td>${e.start_date}</td><td>${e.end_date || '-'}</td><td>${e.team_count}</td>
+          <td><button class="small light" onclick="openEvent(${e.id})">Stages / teams</button>
+              <button class="small light" onclick='editEvent(${esc(JSON.stringify(e))})'>Edit</button>
+              <button class="small danger" onclick="deleteEvent(${e.id})">Delete</button></td></tr>`).join('');
+    }
+    function clearEventForm() {
+      $('eventId').value = ''; $('eventName').value = ''; $('eventStart').value = ''; $('eventEnd').value = '';
+      $('eventSave').textContent = 'Add event';
+    }
+    function editEvent(e) {
+      $('eventId').value = e.id; $('eventName').value = e.name;
+      $('eventStart').value = e.start_date; $('eventEnd').value = e.end_date || '';
+      $('eventSave').textContent = 'Save changes';
+    }
+    $('eventCancel').onclick = clearEventForm;
+    $('eventForm').onsubmit = (ev) => {
+      ev.preventDefault();
+      const body = { name: $('eventName').value, start_date: $('eventStart').value, end_date: $('eventEnd').value || null };
+      const id = $('eventId').value;
+      run(() => id ? api('PATCH', `/events/${id}`, body) : api('POST', '/events', body),
+          id ? 'Event updated.' : 'Event added.', async () => { clearEventForm(); await loadEvents(); });
+    };
+    function deleteEvent(id) {
+      run(() => api('DELETE', `/events/${id}`), 'Event deleted.', loadEvents);
+    }
+
+    let openEventId = null;
+    async function openEvent(id) {
+      openEventId = id;
+      const ev = await api('GET', `/events/${id}`);
+      teamsCache = await api('GET', '/teams');
+      $('eventExtra').classList.remove('hidden');
+      $('eventExtraTitle').textContent = `${ev.name}: stages and teams`;
+      $('stageList').textContent = 'Stages: ' + (ev.stages.map((s) => `${s.name} (${s.format || '-'})`).join(', ') || 'none yet');
+      $('eventTeamSelect').innerHTML = teamsCache.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+      $('eventTeamRows').innerHTML = ev.teams.map((t) => `
+        <tr><td>${esc(t.name)}</td><td>${esc(t.seed || '-')}</td><td>${esc(t.status)}</td>
+          <td><button class="small danger" onclick="removeEventTeam(${t.id})">Remove</button></td></tr>`).join('');
+    }
+    $('stageForm').onsubmit = (ev) => {
+      ev.preventDefault();
+      run(() => api('POST', `/events/${openEventId}/stages`, { name: $('stageName').value, format: $('stageFormat').value }),
+          'Stage added.', async () => { $('stageName').value = ''; $('stageFormat').value = ''; await openEvent(openEventId); });
+    };
+    $('eventTeamForm').onsubmit = (ev) => {
+      ev.preventDefault();
+      run(() => api('POST', `/events/${openEventId}/teams`, { team_id: $('eventTeamSelect').value, seed: $('eventTeamSeed').value }),
+          'Team added to event.', async () => { await openEvent(openEventId); await loadEvents(); });
+    };
+    function removeEventTeam(teamId) {
+      run(() => api('DELETE', `/events/${openEventId}/teams/${teamId}`), 'Team removed from event.',
+          async () => { await openEvent(openEventId); await loadEvents(); });
+    }
+
+    // ---------- teams ----------
+    async function loadTeams() {
+      const rows = await api('GET', '/teams');
+      rows.forEach((t) => { if (t.logo_url) TEAM_LOGOS[t.name] = t.logo_url; else delete TEAM_LOGOS[t.name]; });
+      $('teamRows').innerHTML = rows.map((t) => `
+        <tr><td>${t.id}</td><td><span class="team-cell">${teamBadge(t.name)}${esc(t.name)}</span></td><td class="num">${t.players}</td>
+          <td><button class="small light" onclick='editTeam(${esc(JSON.stringify(t))})'>Edit</button>
+              <button class="small danger" onclick="deleteTeam(${t.id})">Delete</button></td></tr>`).join('');
+    }
+    function clearTeamForm() { $('teamId').value = ''; $('teamName').value = ''; $('teamLogo').value = ''; $('teamSave').textContent = 'Add team'; }
+    function editTeam(t) { $('teamId').value = t.id; $('teamName').value = t.name; $('teamLogo').value = t.logo_url || ''; $('teamSave').textContent = 'Save changes'; }
+    $('teamCancel').onclick = clearTeamForm;
+    $('teamForm').onsubmit = (ev) => {
+      ev.preventDefault();
+      const id = $('teamId').value;
+      const body = { name: $('teamName').value, logo_url: $('teamLogo').value.trim() || null };
+      run(() => id ? api('PATCH', `/teams/${id}`, body) : api('POST', '/teams', body),
+          id ? 'Team updated.' : 'Team added.', async () => { clearTeamForm(); await loadTeams(); });
+    };
+    function deleteTeam(id) { run(() => api('DELETE', `/teams/${id}`), 'Team deleted.', loadTeams); }
+
+    // ---------- players ----------
+    async function loadPlayers() {
+      teamsCache = await api('GET', '/teams');
+      $('playerTeam').innerHTML = '<option value="">(no team)</option>' +
+        teamsCache.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+      const rows = await api('GET', '/players');
+      $('playerRows').innerHTML = rows.map((p) => `
+        <tr><td>${p.id}</td><td>${esc(p.handle)}</td><td>${esc(p.real_name)}</td><td>${esc(p.team || '-')}</td><td>${esc(p.role || '-')}</td>
+          <td><button class="small light" onclick='editPlayer(${esc(JSON.stringify(p))})'>Edit</button>
+              <button class="small danger" onclick="deletePlayer(${p.id})">Delete</button></td></tr>`).join('');
+    }
+    function clearPlayerForm() {
+      $('playerId').value = ''; $('playerName').value = ''; $('playerHandle').value = ''; $('playerRole').value = '';
+      $('playerTeamFields').classList.remove('hidden'); $('playerSave').textContent = 'Add player';
+    }
+    function editPlayer(p) {
+      $('playerId').value = p.id; $('playerName').value = p.real_name; $('playerHandle').value = p.handle;
+      $('playerTeamFields').classList.add('hidden');   // team is only chosen when adding
+      $('playerSave').textContent = 'Save changes';
+    }
+    $('playerCancel').onclick = clearPlayerForm;
+    $('playerForm').onsubmit = (ev) => {
+      ev.preventDefault();
+      const id = $('playerId').value;
+      const body = { real_name: $('playerName').value, handle: $('playerHandle').value };
+      if (!id && $('playerTeam').value) { body.team_id = $('playerTeam').value; body.role = $('playerRole').value; }
+      run(() => id ? api('PATCH', `/players/${id}`, body) : api('POST', '/players', body),
+          id ? 'Player updated.' : 'Player added.', async () => { clearPlayerForm(); await loadPlayers(); });
+    };
+    function deletePlayer(id) { run(() => api('DELETE', `/players/${id}`), 'Player deleted.', loadPlayers); }
+
+    // ---------- matches ----------
+    async function loadMatches() {
+      teamsCache = await api('GET', '/teams');
+      const events = await api('GET', '/events');
+      const stageOptions = [];
+      for (const e of events) {
+        const full = await api('GET', `/events/${e.id}`);
+        full.stages.forEach((s) => stageOptions.push(`<option value="${s.id}">${esc(e.name)} - ${esc(s.name)}</option>`));
+      }
+      $('matchStage').innerHTML = stageOptions.join('');
+      const teamOptions = teamsCache.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+      $('matchTeam1').innerHTML = teamOptions;
+      $('matchTeam2').innerHTML = teamOptions;
+      if (teamsCache.length > 1) $('matchTeam2').selectedIndex = 1;   // two different teams by default
+
+      const rows = await api('GET', '/matches');
+      $('matchRows').innerHTML = rows.map((m) => `
+        <tr><td>${m.id}</td><td>${esc(m.event)}<br><span class="muted">${esc(m.stage)}${m.bracket_round ? `, round ${m.bracket_round} slot ${m.bracket_slot}` : ''}</span></td>
+          <td>${esc(m.team1 || 'TBD')} vs ${esc(m.team2 || 'TBD')}</td>
+          <td><input id="s1-${m.id}" aria-label="${esc(m.team1 || 'TBD')} maps won" type="number" min="0" max="5" value="${m.team1_score}" style="width:50px"> :
+              <input id="s2-${m.id}" aria-label="${esc(m.team2 || 'TBD')} maps won" type="number" min="0" max="5" value="${m.team2_score}" style="width:50px"></td>
+          <td><select id="st-${m.id}" aria-label="Status of match ${m.id}">
+                ${['scheduled', 'live', 'finished'].map((s) => `<option ${s === m.status ? 'selected' : ''}>${s}</option>`).join('')}
+              </select></td>
+          <td>${esc(m.winner || '-')}</td>
+          <td><button class="small light" onclick="saveMatch(${m.id})">Save</button>
+              <button class="small danger" onclick="deleteMatch(${m.id})">Delete</button></td></tr>`).join('');
+    }
+    $('matchForm').onsubmit = (ev) => {
+      ev.preventDefault();
+      const body = {
+        stage_id: $('matchStage').value, team1_id: $('matchTeam1').value, team2_id: $('matchTeam2').value,
+        format: $('matchFormat').value, scheduled_at: $('matchTime').value ? $('matchTime').value.replace('T', ' ') : null,
+        bracket_round: $('matchRound').value || null, bracket_slot: $('matchSlot').value || null,
+      };
+      run(() => api('POST', '/matches', body), 'Match added.', loadMatches);
+    };
+    function saveMatch(id) {
+      const body = { team1_score: Number($('s1-' + id).value), team2_score: Number($('s2-' + id).value), status: $('st-' + id).value };
+      run(() => api('PATCH', `/matches/${id}`, body), 'Match saved.', loadMatches);
+    }
+    function deleteMatch(id) { run(() => api('DELETE', `/matches/${id}`), 'Match deleted.', loadMatches); }
+
+    // ---------- users (developer) ----------
+    async function loadUsers() {
+      const rows = await api('GET', '/users');
+      $('userRows').innerHTML = rows.map((u) => `
+        <tr><td>${u.id}</td><td>${esc(u.username)}</td>
+          <td><select id="role-${u.id}" aria-label="Role of ${esc(u.username)}">
+                ${['developer', 'admin', 'user'].map((r) => `<option ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}
+              </select></td>
+          <td>${esc(u.created_at)}</td>
+          <td><button class="small light" onclick="saveRole(${u.id})">Save role</button>
+              <button class="small danger" onclick="deleteUser(${u.id})">Delete</button></td></tr>`).join('');
+    }
+    function saveRole(id) { run(() => api('PATCH', `/users/${id}/role`, { role: $('role-' + id).value }), 'Role changed.', loadUsers); }
+    function deleteUser(id) { run(() => api('DELETE', `/users/${id}`), 'User deleted.', loadUsers); }
+
+    // numbers on the tab pills
+    async function refreshCounts() {
+      const urls = { events: '/events', teams: '/teams', players: '/players', matches: '/matches' };
+      if (currentUser && currentUser.role === 'developer') urls.users = '/users';
+      for (const [k, u] of Object.entries(urls)) {
+        try { $('c-' + k).textContent = (await api('GET', u)).length; } catch (e) { /* leave empty */ }
+      }
+    }
+
+    const loaders = { events: loadEvents, teams: loadTeams, players: loadPlayers, matches: loadMatches, users: loadUsers };
+
+    // ---------- start ----------
+    setupLogin((user) => {
+      if (user && (user.role === 'admin' || user.role === 'developer')) {
+        $('noAccess').classList.add('hidden');
+        $('panel').classList.remove('hidden');
+        if (user.role === 'developer') $('usersTabBtn').classList.remove('hidden');
+        loadEvents().catch((e) => showMsg(e.message, false));
+        refreshCounts();
+      } else if (user) {
+        $('noAccess').innerHTML = `<h2>Manage</h2><p>Your account (${esc(user.role)}) can view results but not change them. Ask a developer to give you the admin role.</p>`;
+      }
+    });
+  </script>
+</body>
+</html>
