@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MatchPoint - Players</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Match<span>Point</span></h1>
+    <nav>
+      <a href="index.html">Tournaments</a>
+      <a href="bracket.html">Bracket</a>
+      <a href="players.html" class="active">Players</a>
+      <a href="admin.html" id="manageLink" class="hidden">Manage</a>
+    </nav>
+    <div id="who"></div>
+  </header>
+
+  <main>
+    <!-- list of all players -->
+    <section id="listView">
+      <div class="list-head">
+        <h2 class="page-title">Players</h2>
+        <input id="search" type="search" placeholder="Search by handle, name or team" aria-label="Search players">
+      </div>
+      <div class="player-grid" id="playerGrid"></div>
+    </section>
+
+    <!-- one player's profile (players.html?id=2) -->
+    <section id="profileView" class="hidden">
+      <p><a href="players.html" class="back-link">All players</a></p>
+      <div class="profile-head" id="profileHead"></div>
+      <div class="stat-tiles" id="statTiles"></div>
+
+      <div class="row">
+        <section class="card col-wide">
+          <h2>Recent maps</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Date</th><th>Opponent</th><th>Map</th><th>Result</th><th class="num">K / D / A</th><th class="num">ACS</th><th class="num">Rating</th></tr></thead>
+            <tbody id="recentRows"></tbody>
+          </table></div>
+        </section>
+        <section class="card col-narrow">
+          <h2>Team history</h2>
+          <ul class="history" id="historyList"></ul>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Compare</h2>
+        <form class="inline" id="compareForm">
+          <label class="field">Compare with <select id="compareWith"></select></label>
+          <button type="submit">Compare</button>
+        </form>
+        <div id="compareOut"></div>
+      </section>
+    </section>
+  </main>
+  <footer class="credits">Team icons by Lorc and Delapouite from <a href="https://game-icons.net" rel="noopener">game-icons.net</a>, licensed CC BY 3.0.</footer>
+  <div id="msg"></div>
+
+  <script src="common.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fmt = (v, d = 2) => (v === null || v === undefined || Number.isNaN(Number(v)) ? '–' : Number(v).toFixed(d));
+    let players = [];
+    const playerId = Number(new URLSearchParams(location.search).get('id')) || null;
+
+    // ---------- list ----------
+    function drawList() {
+      const q = $('search').value.trim().toLowerCase();
+      const shown = players.filter((p) => !q || [p.handle, p.real_name, p.team].some((v) => String(v || '').toLowerCase().includes(q)));
+      $('playerGrid').innerHTML = shown.map((p) => `
+        <a class="player-card" href="players.html?id=${p.id}">
+          ${teamBadge(p.team)}
+          <span class="pc-text"><b>${esc(p.handle)}</b><span>${esc(p.real_name)}</span></span>
+          <span class="pc-team">${esc(p.team || 'Free agent')}${p.role ? `<span>${esc(p.role)}</span>` : ''}</span>
+        </a>`).join('') || '<p class="empty">No players match your search.</p>';
+    }
+
+    // ---------- profile ----------
+    async function drawProfile(id) {
+      const d = await api('GET', `/players/${id}`);
+      const t = d.totals;
+      const current = d.roster.find((r) => !r.left_at);
+      document.title = `${d.player.handle} - MatchPoint`;
+      $('profileHead').innerHTML = `
+        ${teamBadge(current ? current.team : null)}
+        <div><h2 class="page-title">${esc(d.player.handle)}</h2>
+          <p class="muted-line">${esc(d.player.real_name)}${current ? `, ${esc(current.team)}${current.role ? ` (${esc(current.role)})` : ''}` : ', free agent'}</p></div>`;
+      const tile = (val, label) => `<div class="tile"><b>${val}</b><span>${label}</span></div>`;
+      $('statTiles').innerHTML = tile(fmt(t.rating), 'Rating') + tile(fmt(t.acs, 0), 'Average combat score')
+        + tile(fmt(t.adr, 0), 'Damage per round') + tile(fmt(t.kd), 'Kills per death') + tile(t.maps, 'Maps played');
+
+      $('recentRows').innerHTML = d.recent.map((r) => `
+        <tr><td>${esc(shortDate((r.scheduled_at || '').slice(0, 10)))}</td>
+          <td><span class="team-cell">${teamBadge(r.opponent)}${esc(r.opponent)}</span></td>
+          <td>${esc(r.map_name)}</td>
+          <td><span class="badge ${r.won ? 'finished' : ''}">${r.won ? 'Win' : 'Loss'}</span></td>
+          <td class="num">${r.kills} / ${r.deaths} / ${r.assists}</td>
+          <td class="num">${r.avg_score ?? '–'}</td><td class="num">${fmt(r.rating)}</td></tr>`).join('')
+        || '<tr><td colspan="7" class="empty">No maps played yet.</td></tr>';
+
+      $('historyList').innerHTML = d.roster.map((r) => `
+        <li>${teamBadge(r.team)}<div><b>${esc(r.team)}</b>
+          <span>${esc(r.role || 'Player')}, ${esc(shortDate(r.joined_at))} to ${r.left_at ? esc(shortDate(r.left_at)) : 'now'}</span></div></li>`).join('')
+        || '<li class="empty">No team history.</li>';
+
+      $('compareWith').innerHTML = players.filter((p) => p.id !== id)
+        .map((p) => `<option value="${p.id}">${esc(p.handle)} (${esc(p.team || 'free agent')})</option>`).join('');
+      $('compareForm').onsubmit = (e) => { e.preventDefault(); drawCompare(id, Number($('compareWith').value)).catch((err) => showMsg(err.message, false)); };
+    }
+
+    // side-by-side bars; the better value of each row is in bold
+    async function drawCompare(a, b) {
+      const [A, B] = await api('GET', `/players/compare?a=${a}&b=${b}`);
+      const rows = [
+        ['Rating', A.totals.rating, B.totals.rating, 2],
+        ['Average combat score', A.totals.acs, B.totals.acs, 0],
+        ['Damage per round', A.totals.adr, B.totals.adr, 0],
+        ['Kills per death', A.totals.kd, B.totals.kd, 2],
+        ['Headshot %', A.totals.hs, B.totals.hs, 1],
+      ];
+      $('compareOut').innerHTML = `
+        <div class="cmp-head"><b>${esc(A.player.handle)}</b><span>vs</span><b>${esc(B.player.handle)}</b></div>
+        ${rows.map(([label, x, y, d]) => {
+          const xv = Number(x) || 0;
+          const yv = Number(y) || 0;
+          const max = Math.max(xv, yv) || 1;
+          return `<div class="cmp-row" title="${label}: ${fmt(x, d)} vs ${fmt(y, d)}">
+            <span class="cmp-val ${xv > yv ? 'best' : ''}">${fmt(x, d)}</span>
+            <div class="cmp-bar left"><i style="width:${xv / max * 100}%"></i></div>
+            <span class="cmp-label">${label}</span>
+            <div class="cmp-bar"><i style="width:${yv / max * 100}%"></i></div>
+            <span class="cmp-val ${yv > xv ? 'best' : ''}">${fmt(y, d)}</span>
+          </div>`;
+        }).join('')}`;
+    }
+
+    async function start() {
+      await loadTeamLogos();
+      players = await api('GET', '/players');
+      if (playerId) {
+        $('listView').classList.add('hidden');
+        $('profileView').classList.remove('hidden');
+        await drawProfile(playerId);
+      } else {
+        drawList();
+        $('search').oninput = drawList;
+      }
+    }
+
+    setupLogin((user) => {
+      if (user && (user.role === 'admin' || user.role === 'developer')) $('manageLink').classList.remove('hidden');
+    });
+    start().catch((e) => showMsg(e.message, false));
+  </script>
+</body>
+</html>

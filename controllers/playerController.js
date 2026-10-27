@@ -115,3 +115,98 @@ exports.remove = async (req, res) => {
     conn.release();
   }
 };
+
+// career totals of one player (used by the profile and by compare)
+async function careerTotals(id) {
+  const [[player]] = await pool.execute('SELECT id, real_name, handle FROM players WHERE id = ?', [id]);
+  if (!player) return null;
+  const [[t]] = await pool.execute(
+    `SELECT COUNT(*) AS maps, SUM(kills) AS kills, SUM(deaths) AS deaths, SUM(assists) AS assists,
+            AVG(adr) AS adr, AVG(headshot_percentage) AS hs, AVG(avg_score) AS acs, AVG(rating) AS rating
+       FROM player_game_stats WHERE player_id = ?`, [id]);
+  const totals = {
+    maps: Number(t.maps),
+    kills: Number(t.kills || 0), deaths: Number(t.deaths || 0), assists: Number(t.assists || 0),
+    adr: t.adr === null ? null : Number(t.adr),
+    hs: t.hs === null ? null : Number(t.hs),
+    acs: t.acs === null ? null : Number(t.acs),
+    rating: t.rating === null ? null : Number(t.rating),
+  };
+  totals.kd = totals.deaths ? totals.kills / totals.deaths : null;
+  return { player, totals };
+}
+
+// GET /players/:id  -> profile: totals, team history, last 10 maps
+exports.getOne = async (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Player id must be a positive whole number.' });
+  try {
+    const out = await careerTotals(id);
+    if (!out) return res.status(404).json({ error: 'Player not found.' });
+    const [roster] = await pool.execute(
+      `SELECT r.team_id, t.name AS team, r.role, r.joined_at, r.left_at
+         FROM roster_membership r JOIN teams t ON t.id = r.team_id
+        WHERE r.player_id = ? ORDER BY r.joined_at DESC`, [id]);
+    const [recent] = await pool.execute(
+      `SELECT m.id AS match_id, g.map_name, m.scheduled_at, st.kills, st.deaths, st.assists, st.avg_score, st.rating,
+              g.winner_team_id = st.team_id AS won,
+              IF(m.team1_id = st.team_id, t2.name, t1.name) AS opponent
+         FROM player_game_stats st
+         JOIN match_games g ON g.id = st.game_id
+         JOIN matches m     ON m.id = g.match_id
+         JOIN teams t1      ON t1.id = m.team1_id
+         JOIN teams t2      ON t2.id = m.team2_id
+        WHERE st.player_id = ?
+        ORDER BY m.scheduled_at DESC, g.id DESC
+        LIMIT 10`, [id]);
+    res.json({ ...out, roster, recent });
+  } catch (err) {
+    fail(res, err);
+  }
+};
+
+// GET /players/compare?a=1&b=2
+exports.compare = async (req, res) => {
+  const a = toId(req.query.a);
+  const b = toId(req.query.b);
+  if (!a || !b || a === b) return res.status(400).json({ error: 'Pick two different players.' });
+  try {
+    const [A, B] = await Promise.all([careerTotals(a), careerTotals(b)]);
+    if (!A || !B) return res.status(404).json({ error: 'Player not found.' });
+    res.json([A, B]);
+  } catch (err) {
+    fail(res, err);
+  }
+};
+
+// POST /players/:id/transfer  { team_id, role? }
+// Close the current roster row and open a new one - both or neither (transaction).
+exports.transfer = async (req, res) => {
+  const id = toId(req.params.id);
+  const teamId = toId(req.body.team_id);
+  if (!id || !teamId) return res.status(400).json({ error: 'Choose a player and a team.' });
+  const role = String(req.body.role ?? '').trim().slice(0, 45) || null;
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[cur]] = await conn.execute(
+      'SELECT team_id FROM roster_membership WHERE player_id = ? AND left_at IS NULL', [id]);
+    if (cur && cur.team_id === teamId) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'The player is already in that team.' });
+    }
+    await conn.execute('UPDATE roster_membership SET left_at = CURDATE() WHERE player_id = ? AND left_at IS NULL', [id]);
+    await conn.execute(
+      'INSERT INTO roster_membership (player_id, team_id, role, joined_at) VALUES (?, ?, ?, CURDATE())',
+      [id, teamId, role]);
+    await conn.commit();
+    res.status(201).json({ ok: true });
+  } catch (err) {
+    await conn.rollback();
+    if (isFkMissing(err)) return res.status(404).json({ error: 'Player or team not found.' });
+    fail(res, err);
+  } finally {
+    conn.release();
+  }
+};

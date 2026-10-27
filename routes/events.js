@@ -8,6 +8,7 @@ router.get('/', ctrl.list);
 router.get('/:id', ctrl.getOne);                 // event + its stages + its teams
 router.get('/:id/standings', ctrl.standings);    // CALL event_standings(?)
 router.get('/:id/bracket', ctrl.bracket);        // knockout bracket of the event
+router.get('/:id/leaderboard', ctrl.leaderboard); // top players by rating
 
 // admin / developer only
 router.post('/', canManage, ctrl.create);

@@ -12,6 +12,7 @@
     <nav>
       <a href="index.html" class="active">Tournaments</a>
       <a href="bracket.html">Bracket</a>
+      <a href="players.html">Players</a>
       <a href="admin.html" id="manageLink" class="hidden">Manage</a>
     </nav>
     <div id="who"></div>
@@ -34,14 +35,23 @@
         <div class="filters" id="filters"></div>
         <div class="match-list" id="matchRows"></div>
       </section>
-      <section class="card col-narrow">
-        <h2>Standings</h2>
-        <div class="bars" id="winBars" role="img"></div>
-        <div class="table-wrap"><table class="standings">
-          <thead><tr><th></th><th>Team</th><th class="num" title="Played">P</th><th class="num" title="Won">W</th><th class="num" title="Lost">L</th></tr></thead>
-          <tbody id="standingRows"></tbody>
-        </table></div>
-      </section>
+      <div class="col-narrow side-stack">
+        <section class="card">
+          <h2>Standings</h2>
+          <div class="bars" id="winBars" role="img"></div>
+          <div class="table-wrap"><table class="standings">
+            <thead><tr><th></th><th>Team</th><th class="num" title="Played">P</th><th class="num" title="Won">W</th><th class="num" title="Lost">L</th></tr></thead>
+            <tbody id="standingRows"></tbody>
+          </table></div>
+        </section>
+        <section class="card">
+          <h2>Top players</h2>
+          <div class="table-wrap"><table class="standings top-players">
+            <thead><tr><th></th><th>Player</th><th class="num" title="Maps played">Maps</th><th class="num" title="Average rating">Rating</th></tr></thead>
+            <tbody id="topRows"></tbody>
+          </table></div>
+        </section>
+      </div>
     </div>
 
     <section class="card hidden" id="detailCard">
@@ -237,6 +247,14 @@
 
       const table = await api('GET', `/events/${id}/standings`);
       drawWinBars(table);
+
+      // top players of the event (average rating)
+      const top = await api('GET', `/events/${id}/leaderboard`);
+      document.getElementById('topRows').innerHTML = top.slice(0, 5).map((p, i) => `
+        <tr class="${i === 0 ? 'leader' : ''}"><td>${i + 1}</td>
+          <td class="team-name"><span class="team-cell">${teamBadge(p.team)}<a class="player-link" href="players.html?id=${p.id}">${esc(p.handle)}</a></span></td>
+          <td class="num">${p.maps}</td><td class="num"><b>${p.rating.toFixed(2)}</b></td></tr>`).join('')
+        || '<tr><td colspan="4" class="empty">No player stats recorded for this event yet.</td></tr>';
       document.getElementById('standingRows').innerHTML = table.map((t, i) => `
         <tr class="${i === 0 && t.wins > 0 ? 'leader' : ''}"><td>${i + 1}</td><td class="team-name"><span class="team-cell">${teamBadge(t.team)}${esc(t.team)}</span></td>
           <td class="num">${t.played}</td><td class="num">${t.wins}</td><td class="num">${t.losses}</td></tr>`).join('')
@@ -254,7 +272,7 @@
           <p>${esc(g.winner || 'No winner')} won${g.duration_seconds ? `, ${Math.round(g.duration_seconds / 60)} min` : ''}</p>
         </div>`).join('') || '<p class="muted">No maps recorded for this match yet.</p>';
       document.getElementById('statRows').innerHTML = m.stats.map((s) => `
-        <tr><td>${esc(s.map_name)}</td><td>${esc(s.handle)}</td><td>${esc(s.team)}</td>
+        <tr><td>${esc(s.map_name)}</td><td><a class="player-link" href="players.html?id=${s.player_id}">${esc(s.handle)}</a></td><td>${esc(s.team)}</td>
             <td class="num">${s.kills}</td><td class="num">${s.deaths}</td><td class="num">${s.assists}</td>
             <td class="num">${s.adr ?? '–'}</td><td class="num">${s.rating ?? '–'}</td></tr>`).join('')
         || '<tr><td colspan="8" class="empty">No player stats recorded for this match yet.</td></tr>';

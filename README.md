@@ -22,18 +22,20 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 | fan | fan12345 | user | read only |
 
 ## 3. Pages
-- `index.html` - Tournaments: pick an event, scoreboard of the latest match, match list (filter by stage / status, grouped by day), standings + wins chart, click a match for maps + player stats
+- `index.html` - Tournaments: pick an event, scoreboard of the latest match, match list (filter by stage / status, grouped by day), standings + wins chart, top players, click a match for maps + player stats
+- `players.html` - all players with search; `players.html?id=N` = profile (rating, ACS, ADR, K/D, team history, recent maps) + compare with another player
 - `bracket.html` - knockout bracket of an event (4/8/16 teams), both halves meet at the final, winners' path in yellow
-- `admin.html` - manage tabs (Events, Teams, Players, Matches, Users)
+- `admin.html` - manage tabs (Events, Teams, Players, Matches, Users). Players: move a player to another team. Matches: **Result** opens a form to enter every map and the player stats
 
 ## 4. Routes
 | Method | Route | Who |
 |---|---|---|
 | POST | /auth/register, /auth/login, /auth/logout · GET /auth/me | anyone |
-| GET | /events, /events/:id, /events/:id/standings, /events/:id/bracket | anyone |
+| GET | /events, /events/:id, /events/:id/standings, /events/:id/bracket, /events/:id/leaderboard | anyone |
 | POST / PATCH / DELETE | /events, /events/:id, /events/:id/stages, /events/:id/teams | admin, developer |
-| GET | /teams, /teams/:id, /players, /matches?event_id=, /matches/:id | anyone |
+| GET | /teams, /teams/:id, /players, /players/:id, /players/compare?a=&b=, /matches?event_id=, /matches/:id | anyone |
 | POST / PATCH / DELETE | /teams, /players, /matches (+ /:id) | admin, developer |
+| POST | /matches/:id/result (maps + stats), /players/:id/transfer | admin, developer |
 | GET / PATCH / DELETE | /users, /users/:id/role, /users/:id | developer |
 
 ## 5. Project structure
@@ -67,6 +69,8 @@ sql/                 01-03 scripts
 | 6 | Procedure | Tournaments page standings, or `CALL event_standings(1);` in Workbench | wins / losses update after test above |
 | 6 | Bracket procedure | Bracket page: Wolves vs Panthers is still to play. Manage > Matches: set it 1 : 2, finished, Save. Reload Bracket | Panthers appear in the semi-final by themselves (`advance_winner` called in the same transaction as the save) |
 | 6 | Bracket guard | Try to finish the semi-final that still has a TBD team | "Both teams must be known before a match can finish." |
+| 6 | Result form (transaction + trigger + procedure) | Manage > Matches > **Result** on "Siam Phoenix vs Rangsit Rockets": Mirage 13-8, Nuke 13-11, a few player stats, Save | match becomes 2 : 0 finished, winner set by the trigger, stats show in the match detail, the player profile and Top players |
+| 6 | Transfer (transaction) | Manage > Players > Move player: beam to Rangsit Rockets | old roster row closed, new one opened; profile team history shows both |
 | 6 | Transaction (bonus) | Add a player with a team (2 inserts in one transaction). Delete player `krit` who has stats | added OK / 409 and roster row is NOT lost (rollback) |
 | 7 | Q&A (3) | Each member explains the files they own | |
 
@@ -89,6 +93,7 @@ Everyone must be able to explain their part. Suggested split, following the prop
 | Yanawut (DB design) | `sql/01-03`, ERD | tables + PK/FK, CHECK constraints, the two triggers, `event_standings`, `advance_winner`, least-privilege account |
 | Nuttapong (backend) | `routes/`, `controllers/`, `utils/http.js` | a request from route to SQL, `?` placeholders, validation, FK errors -> 409, transactions in player create/delete and match save |
 | Hebi (frontend) | `public/` | `api()` helper, how pages call the API, filters, bracket drawing, login dialog |
+| Teammate who built the tournament prototype | `public/players.html`, result form in `public/admin.html`, `saveResult` + `transfer` + `compare` + `leaderboard` | player profile + compare, top players, entering maps and stats in one transaction, player transfer (these features come from their prototype) |
 | John (PM) | `server.js`, `db.js`, `middleware/auth.js`, `utils/passwords.js` | sessions, 3 roles, password hashing, `.env`, the overall flow; runs the demo script above |
 
 ## 10. Notes

@@ -78,7 +78,7 @@ exports.getOne = async (req, res) => {
   try {
     const [matches] = await pool.execute(
       `SELECT m.id, m.format, m.status, m.scheduled_at, m.team1_score, m.team2_score,
-              t1.name AS team1, t2.name AS team2, w.name AS winner
+              m.team1_id, m.team2_id, t1.name AS team1, t2.name AS team2, w.name AS winner
          FROM matches m
          LEFT JOIN teams t1 ON t1.id = m.team1_id
          LEFT JOIN teams t2 ON t2.id = m.team2_id
@@ -91,7 +91,8 @@ exports.getOne = async (req, res) => {
          FROM match_games g LEFT JOIN teams t ON t.id = g.winner_team_id
         WHERE g.match_id = ? ORDER BY g.id`, [id]);
     const [stats] = await pool.execute(
-      `SELECT g.map_name, p.handle, t.name AS team, st.kills, st.deaths, st.assists, st.adr, st.rating
+      `SELECT st.game_id, g.map_name, st.player_id, p.handle, st.team_id, t.name AS team,
+              st.kills, st.deaths, st.assists, st.adr, st.headshot_percentage, st.avg_score, st.rating
          FROM player_game_stats st
          JOIN match_games g ON g.id = st.game_id
          JOIN players p     ON p.id = st.player_id
@@ -178,5 +179,111 @@ exports.remove = async (req, res) => {
   } catch (err) {
     if (isFkInUse(err)) return res.status(409).json({ error: 'This match already has maps recorded.' });
     fail(res, err);
+  }
+};
+
+// ---------- results: maps + player stats ----------
+const STAT_FIELDS = ['kills', 'deaths', 'assists', 'adr', 'headshot_percentage', 'avg_score', 'rating'];
+
+// empty -> null, otherwise a number >= 0 (or 'bad')
+function statValue(v) {
+  if (v === undefined || v === null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : 'bad';
+}
+
+// returns an error message, or null if the games list is OK
+function checkGames(games) {
+  if (!Array.isArray(games) || games.length === 0) return 'Add at least one map.';
+  if (games.length > 5) return 'A match has at most 5 maps.';
+  for (const [i, g] of games.entries()) {
+    const n = i + 1;
+    const name = String(g.map_name ?? '').trim();
+    if (name.length < 1 || name.length > 50) return `Map ${n}: enter a map name.`;
+    const r1 = toCount(g.team1_rounds);
+    const r2 = toCount(g.team2_rounds);
+    if (r1 === null || r2 === null) return `Map ${n}: rounds must be whole numbers.`;
+    if (r1 === r2) return `Map ${n}: a map cannot end in a draw.`;
+    if (g.duration_seconds !== undefined && g.duration_seconds !== '' && toCount(g.duration_seconds) === null) {
+      return `Map ${n}: length must be whole seconds.`;
+    }
+    const seen = new Set();
+    for (const st of g.stats || []) {
+      if (!toId(st.player_id)) return `Map ${n}: choose a player on every stats row.`;
+      if (seen.has(Number(st.player_id))) return `Map ${n}: a player is listed twice.`;
+      seen.add(Number(st.player_id));
+      if (STAT_FIELDS.some((f) => statValue(st[f]) === 'bad')) return `Map ${n}: stats must be numbers 0 or more.`;
+    }
+  }
+  return null;
+}
+
+// POST /matches/:id/result
+// body: { games: [ { map_name, team1_rounds, team2_rounds, duration_seconds?,
+//                    stats: [ { player_id, side: 1|2, kills, deaths, assists, adr, headshot_percentage, avg_score, rating } ] } ] }
+// One transaction: replace the maps + stats, set the match score and status 'finished'
+// (the trigger picks the winner), then move the winner on in a bracket.
+exports.saveResult = async (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Match id must be a positive whole number.' });
+  const games = req.body.games;
+  const problem = checkGames(games);
+  if (problem) return res.status(400).json({ error: problem });
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[m]] = await conn.execute('SELECT id, team1_id, team2_id FROM matches WHERE id = ? FOR UPDATE', [id]);
+    if (!m) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Match not found.' });
+    }
+    if (!m.team1_id || !m.team2_id) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Both teams must be known before a result can be saved.' });
+    }
+
+    // remove the old result first (stats point at games, so stats go first)
+    await conn.execute(
+      'DELETE st FROM player_game_stats st JOIN match_games g ON g.id = st.game_id WHERE g.match_id = ?', [id]);
+    await conn.execute('DELETE FROM match_games WHERE match_id = ?', [id]);
+
+    let maps1 = 0;
+    let maps2 = 0;
+    for (const g of games) {
+      const r1 = toCount(g.team1_rounds);
+      const r2 = toCount(g.team2_rounds);
+      const winner = r1 > r2 ? m.team1_id : m.team2_id;
+      if (r1 > r2) maps1++; else maps2++;
+      const [gr] = await conn.execute(
+        `INSERT INTO match_games (match_id, map_name, team1_rounds, team2_rounds, winner_team_id, duration_seconds)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [id, String(g.map_name).trim(), r1, r2, winner, toCount(g.duration_seconds)]);
+      for (const st of g.stats || []) {
+        const teamId = Number(st.side) === 2 ? m.team2_id : m.team1_id;
+        await conn.execute(
+          `INSERT INTO player_game_stats
+             (game_id, player_id, team_id, kills, deaths, assists, adr, headshot_percentage, avg_score, rating)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [gr.insertId, toId(st.player_id), teamId,
+           statValue(st.kills) ?? 0, statValue(st.deaths) ?? 0, statValue(st.assists) ?? 0,
+           statValue(st.adr), statValue(st.headshot_percentage), statValue(st.avg_score), statValue(st.rating)]);
+      }
+    }
+
+    // score in maps; the trigger sets winner_team_id (and refuses a draw)
+    await conn.execute(
+      "UPDATE matches SET team1_score = ?, team2_score = ?, status = 'finished' WHERE id = ?", [maps1, maps2, id]);
+    await conn.execute('CALL advance_winner(?)', [id]);
+    await conn.commit();
+    res.json({ ok: true, team1_score: maps1, team2_score: maps2 });
+  } catch (err) {
+    await conn.rollback();
+    const msg = dbProblem(err);
+    if (msg) return res.status(400).json({ error: msg });
+    if (isFkMissing(err)) return res.status(404).json({ error: 'A player in the stats was not found.' });
+    fail(res, err);
+  } finally {
+    conn.release();
   }
 };

@@ -68,6 +68,30 @@ exports.standings = async (req, res) => {
   }
 };
 
+// GET /events/:id/leaderboard  -> best players of the event by average rating
+exports.leaderboard = async (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Event id must be a positive whole number.' });
+  try {
+    const [rows] = await pool.execute(
+      `SELECT p.id, p.handle, t.name AS team, COUNT(*) AS maps,
+              ROUND(AVG(st.rating), 2) AS rating, ROUND(AVG(st.avg_score)) AS acs
+         FROM player_game_stats st
+         JOIN players p      ON p.id = st.player_id
+         JOIN teams t        ON t.id = st.team_id
+         JOIN match_games g  ON g.id = st.game_id
+         JOIN matches m      ON m.id = g.match_id
+         JOIN event_stages s ON s.id = m.stage_id
+        WHERE s.event_id = ? AND st.rating IS NOT NULL
+        GROUP BY p.id, p.handle, t.name
+        ORDER BY rating DESC
+        LIMIT 10`, [id]);
+    res.json(rows.map((r) => ({ ...r, rating: Number(r.rating), acs: Number(r.acs) })));
+  } catch (err) {
+    fail(res, err);
+  }
+};
+
 // GET /events/:id/bracket  -> every knockout stage of the event with its bracket matches
 exports.bracket = async (req, res) => {
   const id = toId(req.params.id);

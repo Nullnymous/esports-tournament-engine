@@ -12,6 +12,7 @@
     <nav>
       <a href="index.html">Tournaments</a>
       <a href="bracket.html">Bracket</a>
+      <a href="players.html">Players</a>
       <a href="admin.html" class="active">Manage</a>
     </nav>
     <div id="who"></div>
@@ -104,6 +105,12 @@
             <button type="button" class="light" id="playerCancel">Clear</button>
           </div>
         </form>
+        <form class="inline" id="transferForm">
+          <label class="field">Move player <select id="trPlayer"></select></label>
+          <label class="field">To team <select id="trTeam"></select></label>
+          <label class="field">New role <input id="trRole" size="10" placeholder="Entry"></label>
+          <button type="submit" class="light">Move player</button>
+        </form>
         <div class="table-wrap"><table>
           <thead><tr><th>ID</th><th>Handle</th><th>Real name</th><th>Team</th><th>Role</th><th></th></tr></thead>
           <tbody id="playerRows"></tbody>
@@ -123,11 +130,24 @@
           <label class="field">Slot <input id="matchSlot" type="number" min="1" max="8" size="3" placeholder="-"></label>
           <button type="submit">Add match</button>
         </form>
-        <p class="muted">To record a result, enter the map score, set the status to finished and save. The winner fills in by itself, and in a bracket the winner moves to the next round. Leave round and slot empty for group matches.</p>
+        <p class="muted">Use <b>Result</b> to enter each map and the player stats. The match score, the winner and the bracket update by themselves. Leave round and slot empty for group matches.</p>
         <div class="table-wrap"><table>
           <thead><tr><th>ID</th><th>Event and stage</th><th>Match</th><th>Score</th><th>Status</th><th>Winner</th><th></th></tr></thead>
           <tbody id="matchRows"></tbody>
         </table></div>
+
+        <div id="resultEditor" class="result-editor hidden">
+          <div class="re-head">
+            <h3 id="reTitle"></h3>
+            <button type="button" class="link" id="reClose">Close</button>
+          </div>
+          <div id="reMaps"></div>
+          <div class="field-actions">
+            <button type="button" class="light" id="reAddMap">Add map</button>
+            <button type="button" id="reSave">Save result</button>
+          </div>
+          <p class="muted">Stats are optional. Leave a player's row empty if they did not play that map.</p>
+        </div>
       </section>
 
       <!-- USERS (developer only) -->
@@ -255,6 +275,8 @@
       $('playerTeam').innerHTML = '<option value="">(no team)</option>' +
         teamsCache.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
       const rows = await api('GET', '/players');
+      $('trPlayer').innerHTML = rows.map((p) => `<option value="${p.id}">${esc(p.handle)} (${esc(p.team || 'free agent')})</option>`).join('');
+      $('trTeam').innerHTML = teamsCache.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
       $('playerRows').innerHTML = rows.map((p) => `
         <tr><td>${p.id}</td><td>${esc(p.handle)}</td><td>${esc(p.real_name)}</td><td>${esc(p.team || '-')}</td><td>${esc(p.role || '-')}</td>
           <td><button class="small light" onclick='editPlayer(${esc(JSON.stringify(p))})'>Edit</button>
@@ -279,6 +301,11 @@
           id ? 'Player updated.' : 'Player added.', async () => { clearPlayerForm(); await loadPlayers(); });
     };
     function deletePlayer(id) { run(() => api('DELETE', `/players/${id}`), 'Player deleted.', loadPlayers); }
+    $('transferForm').onsubmit = (ev) => {
+      ev.preventDefault();
+      run(() => api('POST', `/players/${$('trPlayer').value}/transfer`, { team_id: $('trTeam').value, role: $('trRole').value }),
+          'Player moved.', async () => { $('trRole').value = ''; await loadPlayers(); });
+    };
 
     // ---------- matches ----------
     async function loadMatches() {
@@ -305,7 +332,8 @@
                 ${['scheduled', 'live', 'finished'].map((s) => `<option ${s === m.status ? 'selected' : ''}>${s}</option>`).join('')}
               </select></td>
           <td>${esc(m.winner || '-')}</td>
-          <td><button class="small light" onclick="saveMatch(${m.id})">Save</button>
+          <td>${m.team1_id && m.team2_id ? `<button class="small" onclick="openResult(${m.id})">Result</button>` : ''}
+              <button class="small light" onclick="saveMatch(${m.id})">Save</button>
               <button class="small danger" onclick="deleteMatch(${m.id})">Delete</button></td></tr>`).join('');
     }
     $('matchForm').onsubmit = (ev) => {
@@ -322,6 +350,82 @@
       run(() => api('PATCH', `/matches/${id}`, body), 'Match saved.', loadMatches);
     }
     function deleteMatch(id) { run(() => api('DELETE', `/matches/${id}`), 'Match deleted.', loadMatches); }
+
+    // ---------- result editor: maps + player stats ----------
+    const STAT_COLS = [['kills', 'K'], ['deaths', 'D'], ['assists', 'A'], ['adr', 'ADR'], ['headshot_percentage', 'HS%'], ['avg_score', 'ACS'], ['rating', 'Rating']];
+    let re = null;   // { match, players: [{id, handle, side}] }
+
+    async function openResult(id) {
+      try {
+        const m = await api('GET', `/matches/${id}`);
+        const [t1, t2] = await Promise.all([api('GET', `/teams/${m.team1_id}`), api('GET', `/teams/${m.team2_id}`)]);
+        // current rosters, plus anyone already in the saved stats (e.g. moved team since)
+        const players = [
+          ...t1.roster.map((p) => ({ id: p.id, handle: p.handle, side: 1 })),
+          ...t2.roster.map((p) => ({ id: p.id, handle: p.handle, side: 2 })),
+        ];
+        for (const st of m.stats) {
+          if (!players.some((p) => p.id === st.player_id)) {
+            players.push({ id: st.player_id, handle: st.handle, side: st.team_id === m.team1_id ? 1 : 2 });
+          }
+        }
+        re = { match: m, players };
+        $('reTitle').textContent = `Result: ${m.team1} vs ${m.team2}`;
+        $('reMaps').innerHTML = '';
+        if (m.games.length) m.games.forEach((g) => addMapBlock(g, m.stats.filter((st) => st.game_id === g.id)));
+        else addMapBlock();
+        $('resultEditor').classList.remove('hidden');
+        $('resultEditor').scrollIntoView({ block: 'start' });
+      } catch (e) { showMsg(e.message, false); }
+    }
+
+    function addMapBlock(game, stats = []) {
+      const m = re.match;
+      const n = $('reMaps').children.length + 1;
+      const statOf = (pid, f) => { const st = stats.find((x) => x.player_id === pid); return st && st[f] !== null ? st[f] : ''; };
+      const rowsFor = (side, teamName) => `
+        <tr class="re-team"><td colspan="${STAT_COLS.length + 1}">${esc(teamName)}</td></tr>
+        ${re.players.filter((p) => p.side === side).map((p) => `
+          <tr data-player="${p.id}" data-side="${side}"><td>${esc(p.handle)}</td>
+            ${STAT_COLS.map(([f, label]) => `<td><input type="number" min="0" step="any" data-f="${f}" aria-label="${esc(p.handle)} ${label}" value="${statOf(p.id, f)}"></td>`).join('')}</tr>`).join('')}`;
+      const block = document.createElement('div');
+      block.className = 're-map';
+      block.innerHTML = `
+        <div class="re-map-head">
+          <b>Map ${n}</b>
+          <label class="field">Map name <input data-g="map_name" value="${esc(game ? game.map_name : '')}" placeholder="Mirage"></label>
+          <label class="field">${esc(m.team1)} rounds <input data-g="team1_rounds" type="number" min="0" value="${game ? game.team1_rounds : ''}"></label>
+          <label class="field">${esc(m.team2)} rounds <input data-g="team2_rounds" type="number" min="0" value="${game ? game.team2_rounds : ''}"></label>
+          <label class="field">Length (min) <input data-g="minutes" type="number" min="0" value="${game && game.duration_seconds ? Math.round(game.duration_seconds / 60) : ''}"></label>
+          <button type="button" class="small danger re-remove">Remove map</button>
+        </div>
+        <div class="table-wrap"><table class="re-stats">
+          <thead><tr><th>Player</th>${STAT_COLS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead>
+          <tbody>${rowsFor(1, m.team1)}${rowsFor(2, m.team2)}</tbody>
+        </table></div>`;
+      block.querySelector('.re-remove').onclick = () => { block.remove(); renumberMaps(); };
+      $('reMaps').appendChild(block);
+    }
+    function renumberMaps() { [...$('reMaps').children].forEach((b, i) => { b.querySelector('b').textContent = `Map ${i + 1}`; }); }
+
+    $('reAddMap').onclick = () => { if (re) addMapBlock(); };
+    $('reClose').onclick = () => { $('resultEditor').classList.add('hidden'); re = null; };
+    $('reSave').onclick = () => {
+      const games = [...$('reMaps').children].map((b) => {
+        const g = (k) => b.querySelector(`[data-g="${k}"]`).value;
+        const stats = [...b.querySelectorAll('tr[data-player]')].map((tr) => {
+          const row = { player_id: Number(tr.dataset.player), side: Number(tr.dataset.side) };
+          let filled = false;
+          tr.querySelectorAll('input').forEach((i) => { row[i.dataset.f] = i.value; if (i.value !== '') filled = true; });
+          return filled ? row : null;
+        }).filter(Boolean);
+        return { map_name: g('map_name'), team1_rounds: g('team1_rounds'), team2_rounds: g('team2_rounds'),
+                 duration_seconds: g('minutes') === '' ? '' : Number(g('minutes')) * 60, stats };
+      });
+      const id = re.match.id;
+      run(() => api('POST', `/matches/${id}/result`, { games }), 'Result saved.',
+          async () => { $('resultEditor').classList.add('hidden'); re = null; await loadMatches(); });
+    };
 
     // ---------- users (developer) ----------
     async function loadUsers() {
