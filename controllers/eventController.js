@@ -205,6 +205,20 @@ exports.addStage = async (req, res) => {
   }
 };
 
+// DELETE /events/:id/stages/:stageId
+exports.removeStage = async (req, res) => {
+  const id = toId(req.params.id);
+  const stageId = toId(req.params.stageId);
+  if (!id || !stageId) return res.status(400).json({ error: 'Event id and stage id must be positive whole numbers.' });
+  try {
+    const [r] = await pool.execute('DELETE FROM event_stages WHERE id = ? AND event_id = ?', [stageId, id]);
+    if (r.affectedRows === 0) return res.status(404).json({ error: 'Stage not found for this event.' });
+    res.json({ ok: true });
+  } catch (err) {
+    if (isFkInUse(err)) return res.status(409).json({ error: 'This stage has matches. Delete its matches first.' });
+    fail(res, err);
+  }
+};
 // POST /events/:id/teams  { team_id, seed? }
 exports.addTeam = async (req, res) => {
   const id = toId(req.params.id);

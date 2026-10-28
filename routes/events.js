@@ -15,6 +15,7 @@ router.post('/', canManage, ctrl.create);
 router.patch('/:id', canManage, ctrl.update);
 router.delete('/:id', canManage, ctrl.remove);
 router.post('/:id/stages', canManage, ctrl.addStage);
+router.delete('/:id/stages/:stageId', canManage, ctrl.removeStage);
 router.post('/:id/teams', canManage, ctrl.addTeam);
 router.delete('/:id/teams/:teamId', canManage, ctrl.removeTeam);
 

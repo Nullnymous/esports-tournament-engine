@@ -58,7 +58,7 @@
             <label class="field">Format <input id="stageFormat" placeholder="Single Elim"></label>
             <button type="submit">Add stage</button>
           </form>
-          <p class="muted" id="stageList"></p>
+          <div class="muted" id="stageList"></div>
           <form class="inline" id="eventTeamForm">
             <label class="field">Team <select id="eventTeamSelect"></select></label>
             <label class="field">Seed <input id="eventTeamSeed" size="5"></label>
@@ -227,7 +227,9 @@
       teamsCache = await api('GET', '/teams');
       $('eventExtra').classList.remove('hidden');
       $('eventExtraTitle').textContent = `${ev.name}: stages and teams`;
-      $('stageList').textContent = 'Stages: ' + (ev.stages.map((s) => `${s.name} (${s.format || '-'})`).join(', ') || 'none yet');
+      $('stageList').innerHTML = ev.stages.length
+        ? 'Stages: ' + ev.stages.map((s) => `<div>${esc(s.name)} (${esc(s.format || '-')}) <button class="small danger" onclick="removeStage(${s.id})">Remove</button></div>`).join('')
+        : 'Stages: none yet';
       $('eventTeamSelect').innerHTML = teamsCache.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
       $('eventTeamRows').innerHTML = ev.teams.map((t) => `
         <tr><td>${esc(t.name)}</td><td>${esc(t.seed || '-')}</td><td>${esc(t.status)}</td>
@@ -238,7 +240,13 @@
       run(() => api('POST', `/events/${openEventId}/stages`, { name: $('stageName').value, format: $('stageFormat').value }),
           'Stage added.', async () => { $('stageName').value = ''; $('stageFormat').value = ''; await openEvent(openEventId); });
     };
-    $('eventTeamForm').onsubmit = (ev) => {
+    function removeStage(stageId) {
+      if (!confirm('Remove this stage? Any matches using it must be deleted first.')) return;
+      run(() => api('DELETE', `/events/${openEventId}/stages/${stageId}`), 'Stage removed.', async () => {
+        await openEvent(openEventId);
+        await loadEvents();
+      });
+    }    $('eventTeamForm').onsubmit = (ev) => {
       ev.preventDefault();
       run(() => api('POST', `/events/${openEventId}/teams`, { team_id: $('eventTeamSelect').value, seed: $('eventTeamSeed').value }),
           'Team added to event.', async () => { await openEvent(openEventId); await loadEvents(); });
