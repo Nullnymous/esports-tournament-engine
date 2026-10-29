@@ -436,9 +436,9 @@ h2.split-head { display: flex; justify-content: space-between; align-items: cent
 .tc-logo .avatar { width: 130px; height: 130px; border-radius: 22px; font-size: 40px; }
 .tc-foot { padding: 10px 12px; text-align: center; font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); }
 .roster { display: none; list-style: none; margin: 0; padding: 0; width: 100%; align-self: stretch; }
-/* players show on hover / keyboard focus, or for every card after Show rosters */
-.team-card.show-roster .tc-logo, .team-card:hover .tc-logo, .team-card:focus-within .tc-logo { display: none; }
-.team-card.show-roster .roster, .team-card:hover .roster, .team-card:focus-within .roster { display: block; }
+/* Overview cards only (.flip): players show on hover / keyboard focus, or for every card after Show rosters */
+.team-card.flip.show-roster .tc-logo, .team-card.flip:hover .tc-logo, .team-card.flip:focus-within .tc-logo { display: none; }
+.team-card.flip.show-roster .roster, .team-card.flip:hover .roster, .team-card.flip:focus-within .roster { display: block; }
 .roster li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 16px; height: 42px; font-size: 15px; font-weight: 600; }
 .roster li + li { border-top: 1px solid var(--line); }
 .roster li em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--muted); }

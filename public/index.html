@@ -366,7 +366,7 @@
       const teams = await api('GET', `/events/${id}/teams`);
       const box = document.getElementById('teamCards');
       box.innerHTML = teams.map((t) => `
-        <div class="team-card">
+        <div class="team-card flip">
           <h3><a class="player-link" href="teams.html?id=${t.id}">${esc(t.name)}</a></h3>
           <div class="tc-body" tabindex="0" aria-label="Players of ${esc(t.name)}">
             <div class="tc-logo">${teamBadge(t.name)}</div>
