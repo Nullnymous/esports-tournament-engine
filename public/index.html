@@ -93,7 +93,7 @@
     <section class="card">
       <h2 class="split-head">Participating teams
         <button type="button" class="small light" id="rosterBtn" aria-expanded="false" aria-controls="teamCards">Show rosters</button></h2>
-      <div class="team-grid hide-rosters" id="teamCards"></div>
+      <div class="team-grid" id="teamCards"></div>
     </section>
     </div>
   </main>
@@ -357,29 +357,52 @@
       await loadTeams(id);
     }
 
-    // Participating teams (Overview): one card per team, players link to their profile
+    // Participating teams (Overview), laid out like vlr.gg:
+    // name on top, big logo in the middle, seed + W-L at the bottom.
+    // Click a card to swap its logo for the players; "Show rosters" swaps every card.
     async function loadTeams(id) {
       const teams = await api('GET', `/events/${id}/teams`);
-      document.getElementById('teamCards').innerHTML = teams.map((t) => `
-        <div class="card team-card">
-          <div class="team-card-head">
-            ${teamBadge(t.name)}
-            <div><h3>${esc(t.name)}</h3>
-              <span class="muted">${t.seed ? 'Seed ' + esc(t.seed) + ' · ' : ''}${t.wins} W - ${t.losses} L</span></div>
+      const box = document.getElementById('teamCards');
+      box.innerHTML = teams.map((t) => `
+        <div class="team-card">
+          <h3>${esc(t.name)}</h3>
+          <div class="tc-body" tabindex="0" role="button" aria-pressed="false" aria-label="Show the players of ${esc(t.name)}">
+            <div class="tc-logo">${teamBadge(t.name)}</div>
+            <ul class="roster">
+              ${t.players.map((p) => `
+                <li><a class="player-link" href="players.html?id=${p.id}">${esc(p.handle)}</a><em>${esc(p.role || '')}</em></li>`).join('')
+                || '<li class="empty">No players listed for this event.</li>'}
+            </ul>
           </div>
-          <ul class="roster">
-            ${t.players.map((p) => `
-              <li><a class="player-link" href="players.html?id=${p.id}"><b>${esc(p.handle)}</b></a>
-                <span>${esc(p.real_name)}</span><em>${esc(p.role || '')}</em></li>`).join('')
-              || '<li class="empty">No players listed for this event.</li>'}
-          </ul>
+          <div class="tc-foot">${t.seed ? 'Seed ' + esc(t.seed) + ' · ' : ''}${t.wins} W - ${t.losses} L</div>
         </div>`).join('')
         || '<p class="empty">No teams have joined this event yet.</p>';
+
+      box.querySelectorAll('.tc-body').forEach((body) => {
+        const flip = () => { setRoster(body.parentElement, !body.parentElement.classList.contains('show-roster')); syncRosterBtn(); };
+        body.onclick = (e) => { if (!e.target.closest('a')) flip(); };   // a player link still opens the profile
+        body.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('a')) { e.preventDefault(); flip(); } };
+      });
+      syncRosterBtn();
     }
-    document.getElementById('rosterBtn').onclick = (e) => {
-      const hidden = document.getElementById('teamCards').classList.toggle('hide-rosters');
-      e.target.textContent = hidden ? 'Show rosters' : 'Hide rosters';
-      e.target.setAttribute('aria-expanded', !hidden);
+
+    function setRoster(card, on) {
+      card.classList.toggle('show-roster', on);
+      card.querySelector('.tc-body').setAttribute('aria-pressed', on);
+    }
+    // button says "Hide rosters" only when every card shows its players
+    function syncRosterBtn() {
+      const cards = [...document.querySelectorAll('.team-card')];
+      const allOn = cards.length > 0 && cards.every((c) => c.classList.contains('show-roster'));
+      const btn = document.getElementById('rosterBtn');
+      btn.textContent = allOn ? 'Hide rosters' : 'Show rosters';
+      btn.setAttribute('aria-expanded', allOn);
+    }
+    document.getElementById('rosterBtn').onclick = () => {
+      const cards = [...document.querySelectorAll('.team-card')];
+      const turnOn = !cards.every((c) => c.classList.contains('show-roster'));
+      cards.forEach((c) => setRoster(c, turnOn));
+      syncRosterBtn();
     };
 
     async function showMatch(id) {
