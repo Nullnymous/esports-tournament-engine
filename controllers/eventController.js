@@ -55,7 +55,7 @@ exports.getOne = async (req, res) => {
   }
 };
 
-// GET /events/:id/teams  -> teams of the event, their W-L in it, and their players
+// GET /events/:id/teams  -> teams of the event (with seed) and their players
 // The roster is the one on the event's start date (roster_membership joined_at / left_at),
 // so an old event shows the players a team had back then.
 exports.teams = async (req, res) => {
@@ -66,15 +66,10 @@ exports.teams = async (req, res) => {
     if (events.length === 0) return res.status(404).json({ error: 'Event not found.' });
 
     const [teams] = await pool.execute(
-      `SELECT t.id, t.name, et.seed, et.status,
-              COUNT(CASE WHEN m.status = 'finished' AND m.winner_team_id = t.id THEN 1 END) AS wins,
-              COUNT(CASE WHEN m.status = 'finished' AND m.winner_team_id <> t.id THEN 1 END) AS losses
+      `SELECT t.id, t.name, et.seed, et.status
          FROM event_teams et
          JOIN teams t ON t.id = et.team_id
-         LEFT JOIN event_stages s ON s.event_id = et.event_id
-         LEFT JOIN matches m ON m.stage_id = s.id AND (m.team1_id = t.id OR m.team2_id = t.id)
         WHERE et.event_id = ?
-        GROUP BY t.id, t.name, et.seed, et.status
         ORDER BY et.seed IS NULL, CAST(et.seed AS UNSIGNED), t.name`, [id]);
 
     const [players] = await pool.execute(

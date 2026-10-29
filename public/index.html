@@ -358,7 +358,7 @@
     }
 
     // Participating teams (Overview), laid out like vlr.gg:
-    // name on top, big logo in the middle, seed + W-L at the bottom.
+    // name on top, big logo in the middle, seed at the bottom.
     // Hover a card (or tab to it) to see its players; "Show rosters" shows every card.
     // Touch screens have no hover, so there a tap flips the card.
     async function loadTeams(id) {
@@ -375,7 +375,7 @@
                 || '<li class="empty">No players listed for this event.</li>'}
             </ul>
           </div>
-          <div class="tc-foot">${t.seed ? 'Seed ' + esc(t.seed) + ' · ' : ''}${t.wins} W - ${t.losses} L</div>
+          <div class="tc-foot">${t.seed ? 'Seed #' + esc(t.seed) : 'No seed'}</div>
         </div>`).join('')
         || '<p class="empty">No teams have joined this event yet.</p>';
 
