@@ -5,8 +5,9 @@ Run in this order:
 1. `sql/01_schema_and_data.sql` - fresh `matchpoint` database, 10 tables, sample data (8 teams)
 2. `sql/02_routines.sql` - winner triggers, `event_standings` + `advance_winner` procedures, sample maps/stats, playoff bracket
 3. `sql/03_accounts.sql` - `matchpoint_app` MySQL account (least privilege) + demo logins
+4. `sql/04_more_data.sql` - more sample data: 5 players per team, 12 teams, full group stage, Rangsit Winter Clash schedule, a finished event (SIIT Freshy Cup)
 
-Running 01 again resets everything, so run 02 and 03 again after it.
+Running 01 again resets everything, so run 02, 03 and 04 again after it.
 
 ## 2. Run the app
 ```bash
@@ -32,7 +33,7 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 |---|---|---|
 | POST | /auth/register, /auth/login, /auth/logout · GET /auth/me | anyone |
 | GET | /events, /events/:id, /events/:id/standings, /events/:id/bracket, /events/:id/leaderboard | anyone |
-| POST / PATCH / DELETE | /events, /events/:id, /events/:id/stages, /events/:id/teams | admin, developer |
+| POST / PATCH / DELETE | /events, /events/:id, /events/:id/stages (+ /:stageId), /events/:id/teams | admin, developer |
 | GET | /teams, /teams/:id, /players, /players/:id, /players/compare?a=&b=, /matches?event_id=, /matches/:id | anyone |
 | POST / PATCH / DELETE | /teams, /players, /matches (+ /:id) | admin, developer |
 | POST | /matches/:id/result (maps + stats), /players/:id/transfer | admin, developer |
@@ -49,7 +50,7 @@ routes/*.js          URL -> middleware -> controller
 controllers/*.js     SQL, always with ? placeholders
 public/              index.html, bracket.html, admin.html, common.js, style.css
 public/logos/        team logos (game-icons.net, CC BY 3.0 - see CREDITS.txt)
-sql/                 01-03 scripts
+sql/                 01-04 scripts
 ```
 
 ## 6. Demo test cases (follow the rubric order)
