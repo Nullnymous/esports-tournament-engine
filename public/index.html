@@ -11,14 +11,13 @@
     <h1>Match<span>Point</span></h1>
     <nav>
       <a href="index.html" class="active">Tournaments</a>
-      <a href="bracket.html">Bracket</a>
       <a href="players.html">Players</a>
       <a href="admin.html" id="manageLink" class="hidden">Manage</a>
     </nav>
     <div id="who"></div>
   </header>
 
-  <main>
+  <main id="page">
     <div class="event-bar single">
       <div class="event-title">
         <select id="eventSelect" aria-label="Choose an event"></select>
@@ -26,6 +25,15 @@
       </div>
     </div>
 
+    <!-- one event, two views: overview and knockout bracket -->
+    <div class="tabs event-tabs" role="tablist">
+      <button type="button" role="tab" data-view="overview" class="active" aria-selected="true">Overview</button>
+      <button type="button" role="tab" data-view="bracket" aria-selected="false">Bracket</button>
+    </div>
+
+    <div id="view-bracket" class="hidden"><div id="brackets"></div></div>
+
+    <div id="view-overview">
     <!-- featured match: latest result, or the next match if nothing is finished yet -->
     <div id="featured"></div>
 
@@ -64,11 +72,13 @@
         <tbody id="statRows"></tbody>
       </table></div>
     </section>
+    </div>
   </main>
   <footer class="credits">Team icons by Lorc and Delapouite from <a href="https://game-icons.net" rel="noopener">game-icons.net</a>, licensed CC BY 3.0.</footer>
   <div id="msg"></div>
 
   <script src="common.js"></script>
+  <script src="bracket.js"></script>
   <script>
     const sel = document.getElementById('eventSelect');
     const STATUS_TEXT = { scheduled: 'Scheduled', live: 'Live', finished: 'Final' };
@@ -84,17 +94,55 @@
     // winner / loser class for a team name in a finished match
     const result = (m, name) => !m.winner ? '' : (m.winner === name ? 'won' : 'lost');
 
+    // ---------- event + tab are kept in the URL: index.html?event=1&tab=bracket ----------
+    const params = new URLSearchParams(location.search);
+    let view = params.get('tab') === 'bracket' ? 'bracket' : 'overview';
+
+    function saveUrl() {
+      const q = new URLSearchParams();
+      if (sel.value) q.set('event', sel.value);
+      if (view === 'bracket') q.set('tab', 'bracket');
+      history.replaceState(null, '', '?' + q.toString());
+    }
+
+    function showView(name) {
+      view = name;
+      document.querySelectorAll('.event-tabs button').forEach((b) => {
+        const on = b.dataset.view === name;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on);
+      });
+      document.getElementById('view-overview').classList.toggle('hidden', name !== 'overview');
+      document.getElementById('view-bracket').classList.toggle('hidden', name !== 'bracket');
+      document.getElementById('page').classList.toggle('wide', name === 'bracket');
+      if (name === 'bracket') drawWires();   // lines can only be measured once the bracket is visible
+      saveUrl();
+    }
+    document.querySelectorAll('.event-tabs button').forEach((b) => {
+      b.onclick = () => showView(b.dataset.view);
+    });
+
+    // the event to open: the one in the URL, else the first one that is not over yet
+    function startEvent(events) {
+      const fromUrl = events.find((e) => String(e.id) === params.get('event'));
+      if (fromUrl) return fromUrl;
+      const today = new Date().toLocaleDateString('en-CA');   // 'YYYY-MM-DD'
+      const withTeams = events.filter((e) => e.team_count > 0);
+      return withTeams.find((e) => !e.end_date || e.end_date >= today)
+        || withTeams[withTeams.length - 1] || events[0];
+    }
+
     let refreshPicker = null;
     async function loadEvents() {
       await loadTeamLogos();
-      // soonest event first, so the page opens on the tournament that is coming up
+      // oldest event first in the picker
       const events = (await api('GET', '/events')).sort((a, b) => a.start_date.localeCompare(b.start_date));
       sel.innerHTML = events.map((e) => `<option value="${e.id}"
         data-sub="${esc(shortDate(e.start_date))}${e.end_date ? ' to ' + esc(shortDate(e.end_date)) : ''}, ${e.team_count} teams">${esc(e.name)}</option>`).join('');
-      // open on the first event that already has teams in it
-      const start = events.find((e) => e.team_count > 0) || events[0];
+      const start = startEvent(events);
       if (start) sel.value = start.id;
       if (!refreshPicker) refreshPicker = eventPicker(sel); else refreshPicker();
+      showView(view);
       if (start) await loadEvent(start.id);
     }
 
@@ -259,6 +307,8 @@
         <tr class="${i === 0 && t.wins > 0 ? 'leader' : ''}"><td>${i + 1}</td><td class="team-name"><span class="team-cell">${teamBadge(t.team)}${esc(t.team)}</span></td>
           <td class="num">${t.played}</td><td class="num">${t.wins}</td><td class="num">${t.losses}</td></tr>`).join('')
         || '<tr><td colspan="5" class="empty">No teams have joined this event yet.</td></tr>';
+
+      await loadBracket(id);
     }
 
     async function showMatch(id) {
@@ -281,7 +331,7 @@
       card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     }
 
-    sel.onchange = () => loadEvent(sel.value).catch((e) => showMsg(e.message, false));
+    sel.onchange = () => { saveUrl(); loadEvent(sel.value).catch((e) => showMsg(e.message, false)); };
 
     setupLogin((user) => {
       if (user && (user.role === 'admin' || user.role === 'developer')) {

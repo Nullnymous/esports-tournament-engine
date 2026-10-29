@@ -246,6 +246,8 @@ dialog.login input { width: 100%; }
 .tabs button.active { color: var(--text); box-shadow: inset 0 -2px 0 var(--signal); }
 .tabs .count { font-size: 12px; font-weight: 600; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--panel-2); color: var(--muted); }
 .tab h2 { display: flex; align-items: center; gap: 12px; }
+/* Overview / Bracket tabs under the event name */
+.event-tabs { margin-bottom: 20px; }
 
 /* toast */
 #msg {

@@ -23,9 +23,9 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 | fan | fan12345 | user | read only |
 
 ## 3. Pages
-- `index.html` - Tournaments: pick an event, scoreboard of the latest match, match list (filter by stage / status, grouped by day), standings + wins chart, top players, click a match for maps + player stats
+- `index.html` - Tournaments: pick an event. Overview tab: scoreboard of the latest match, match list (filter by stage / status, grouped by day), standings + wins chart, top players, click a match for maps + player stats
 - `players.html` - all players with search; `players.html?id=N` = profile (rating, ACS, ADR, K/D, team history, recent maps) + compare with another player
-- `bracket.html` - knockout bracket of an event (4/8/16 teams), both halves meet at the final, winners' path in yellow
+- Bracket tab (on `index.html`, `index.html?event=N&tab=bracket`) - knockout bracket of the chosen event (4/8/16 teams), both halves meet at the final, winners' path in yellow. Drawn by `public/bracket.js`. The old `bracket.html` link sends you here.
 - `admin.html` - manage tabs (Events, Teams, Players, Matches, Users). Players: move a player to another team. Matches: **Result** opens a form to enter every map and the player stats
 
 ## 4. Routes
@@ -48,7 +48,7 @@ utils/passwords.js   scrypt hash + verify
 utils/http.js        toId(), isDate(), fail() generic 500, FK / CHECK / SIGNAL helpers
 routes/*.js          URL -> middleware -> controller
 controllers/*.js     SQL, always with ? placeholders
-public/              index.html, bracket.html, admin.html, common.js, style.css
+public/              index.html (Overview + Bracket tabs), bracket.js, players.html, admin.html, common.js, style.css
 public/logos/        team logos (game-icons.net, CC BY 3.0 - see CREDITS.txt)
 sql/                 01-04 scripts
 ```
@@ -61,14 +61,14 @@ sql/                 01-04 scripts
 | 2 | CRUD (7) | Log in as admin. Teams tab: add "Thammasat Titans" -> edit name -> delete | each change shows in Workbench `SELECT * FROM teams` |
 | 2 | CRUD validation | Add a team with an empty name / add an event with end date before start | red error message, nothing saved |
 | 2 | CRUD + FK | Delete "Bangkok Tigers" | 409 "still used by matches..." (FK protects data) |
-| 3 | UI (3) | Move between Tournaments, Bracket and Manage. Switch events with the event picker. Use the Stage / Status filters | smooth, 3 pages |
+| 3 | UI (3) | Move between Tournaments, Players and Manage. Switch events with the event picker, then the Overview / Bracket tabs (the event stays the same). Use the Stage / Status filters | smooth, 3 pages |
 | 4 | Roles (4) | Log in (button top right) as **fan**: no Manage link, Manage page says read only. Try `POST /teams` in Postman | 403 |
 | 4 | Roles | Log in as **admin**: no Users tab. **dev**: Users tab, change fan -> admin | only developer sees users |
 | 5 | Security (4) | Show `?` placeholders in a controller, credentials in `.env`, `03_accounts.sql` grants. Type `' OR 1=1 --` as a username | login fails normally, no SQL error shown |
 | 6 | Trigger (3) | Matches tab: match 3 -> score 2 : 0, status finished -> Save | Winner column fills in by itself (trigger) |
 | 6 | Trigger guard | Set 1 : 1 and finished | "A finished match cannot be a draw." (SIGNAL) |
 | 6 | Procedure | Tournaments page standings, or `CALL event_standings(1);` in Workbench | wins / losses update after test above |
-| 6 | Bracket procedure | Bracket page: Wolves vs Panthers is still to play. Manage > Matches: set it 1 : 2, finished, Save. Reload Bracket | Panthers appear in the semi-final by themselves (`advance_winner` called in the same transaction as the save) |
+| 6 | Bracket procedure | Bracket tab: Wolves vs Panthers is still to play. Manage > Matches: set it 1 : 2, finished, Save. Reload the Bracket tab | Panthers appear in the semi-final by themselves (`advance_winner` called in the same transaction as the save) |
 | 6 | Bracket guard | Try to finish the semi-final that still has a TBD team | "Both teams must be known before a match can finish." |
 | 6 | Result form (transaction + trigger + procedure) | Manage > Matches > **Result** on "Siam Phoenix vs Rangsit Rockets": Mirage 13-8, Nuke 13-11, a few player stats, Save | match becomes 2 : 0 finished, winner set by the trigger, stats show in the match detail, the player profile and Top players |
 | 6 | Transfer (transaction) | Manage > Players > Move player: beam to Rangsit Rockets | old roster row closed, new one opened; profile team history shows both |
