@@ -23,7 +23,9 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 | fan | fan12345 | user | read only |
 
 ## 3. Pages
-- `index.html` - Tournaments: pick an event. Overview tab: scoreboard of the latest match, match list (filter by stage / status, grouped by day), standings + wins chart, top players, click a match for maps + player stats
+- `index.html` - Tournaments: pick an event, then 3 tabs (kept in the URL, e.g. `?event=1&tab=matches`)
+  - Overview: scoreboard of the latest match, latest results, up next, standings + wins chart, top players
+  - Matches: every match (filter by stage / status, grouped by day), click a match for maps + player stats
 - `players.html` - all players with search; `players.html?id=N` = profile (rating, ACS, ADR, K/D, team history, recent maps) + compare with another player
 - Bracket tab (on `index.html`, `index.html?event=N&tab=bracket`) - knockout bracket of the chosen event (4/8/16 teams), both halves meet at the final, winners' path in yellow. Drawn by `public/bracket.js`. The old `bracket.html` link sends you here.
 - `admin.html` - manage tabs (Events, Teams, Players, Matches, Users). Players: move a player to another team. Matches: **Result** opens a form to enter every map and the player stats
@@ -48,7 +50,7 @@ utils/passwords.js   scrypt hash + verify
 utils/http.js        toId(), isDate(), fail() generic 500, FK / CHECK / SIGNAL helpers
 routes/*.js          URL -> middleware -> controller
 controllers/*.js     SQL, always with ? placeholders
-public/              index.html (Overview + Bracket tabs), bracket.js, players.html, admin.html, common.js, style.css
+public/              index.html (Overview / Matches / Bracket tabs), bracket.js, players.html, admin.html, common.js, style.css
 public/logos/        team logos (game-icons.net, CC BY 3.0 - see CREDITS.txt)
 sql/                 01-04 scripts
 ```
@@ -61,7 +63,7 @@ sql/                 01-04 scripts
 | 2 | CRUD (7) | Log in as admin. Teams tab: add "Thammasat Titans" -> edit name -> delete | each change shows in Workbench `SELECT * FROM teams` |
 | 2 | CRUD validation | Add a team with an empty name / add an event with end date before start | red error message, nothing saved |
 | 2 | CRUD + FK | Delete "Bangkok Tigers" | 409 "still used by matches..." (FK protects data) |
-| 3 | UI (3) | Move between Tournaments, Players and Manage. Switch events with the event picker, then the Overview / Bracket tabs (the event stays the same). Use the Stage / Status filters | smooth, 3 pages |
+| 3 | UI (3) | Move between Tournaments, Players and Manage. Switch events with the event picker, then the Overview / Matches / Bracket tabs (the event stays the same). Use the Stage / Status filters | smooth, 3 pages |
 | 4 | Roles (4) | Log in (button top right) as **fan**: no Manage link, Manage page says read only. Try `POST /teams` in Postman | 403 |
 | 4 | Roles | Log in as **admin**: no Users tab. **dev**: Users tab, change fan -> admin | only developer sees users |
 | 5 | Security (4) | Show `?` placeholders in a controller, credentials in `.env`, `03_accounts.sql` grants. Type `' OR 1=1 --` as a username | login fails normally, no SQL error shown |

@@ -6,6 +6,7 @@
 --     - Nov 1-6 finished, Nov 8 one live match, Nov 11-14 still to play
 --   * Rangsit Winter Clash: 8 teams + group stage schedule (all to play)
 --   * SIIT Freshy Cup 2026: an old event that is already over (4-team bracket)
+--   * maps + player stats for the playoff matches that 02 already finished
 -- Winners are filled in by the trigger from 02, so run 02 first.
 -- The matches used in the demo (match 3, match 4, Wolves vs Panthers)
 -- are not touched.
@@ -895,6 +896,126 @@ INSERT INTO player_game_stats (game_id, player_id, team_id, kills, deaths, assis
  (@g, 28, 6, 23, 15, 5, 96.1, 48.17, 222, 1.28),
  (@g, 29, 6, 16, 16, 6, 80.4, 50.33, 208, 0.89),
  (@g, 30, 6, 18, 13, 8, 74.8, 49.12, 177, 1.06);
+
+-- ---------- maps + stats for the 3 playoff matches already played (from 02) ----------
+-- Bangkok Tigers 2 : 0 Nonthaburi Owls
+SET @m = (SELECT id FROM matches WHERE stage_id = 2 AND bracket_round = 1 AND bracket_slot = 1);
+INSERT INTO match_games (match_id, map_name, team1_rounds, team2_rounds, winner_team_id, duration_seconds) VALUES
+ (@m, 'Ancient', 13, 7, 1, 2300);
+SET @g = LAST_INSERT_ID();
+INSERT INTO player_game_stats (game_id, player_id, team_id, kills, deaths, assists, adr, headshot_percentage, avg_score, rating) VALUES
+ (@g, 1, 1, 15, 15, 8, 87.2, 42.94, 212, 0.93),
+ (@g, 2, 1, 13, 11, 6, 77.3, 39.99, 176, 0.97),
+ (@g, 3, 1, 19, 12, 1, 99.5, 59.84, 251, 1.33),
+ (@g, 13, 1, 15, 12, 6, 78.1, 49.29, 195, 1.01),
+ (@g, 14, 1, 21, 9, 2, 105.9, 57.48, 255, 1.79),
+ (@g, 36, 8, 12, 15, 8, 58.7, 48.28, 142, 0.63),
+ (@g, 37, 8, 14, 13, 4, 67.2, 58.91, 178, 0.84),
+ (@g, 38, 8, 13, 17, 2, 61.3, 41.67, 161, 0.63),
+ (@g, 39, 8, 12, 15, 9, 60.7, 37.78, 146, 0.64),
+ (@g, 40, 8, 12, 17, 7, 58.2, 54.19, 130, 0.58);
+INSERT INTO match_games (match_id, map_name, team1_rounds, team2_rounds, winner_team_id, duration_seconds) VALUES
+ (@m, 'Dust2', 13, 10, 1, 2300);
+SET @g = LAST_INSERT_ID();
+INSERT INTO player_game_stats (game_id, player_id, team_id, kills, deaths, assists, adr, headshot_percentage, avg_score, rating) VALUES
+ (@g, 1, 1, 15, 16, 9, 66.7, 46.31, 165, 0.76),
+ (@g, 2, 1, 18, 13, 3, 83.7, 54.18, 198, 1.12),
+ (@g, 3, 1, 22, 14, 4, 93.8, 27.30, 239, 1.29),
+ (@g, 13, 1, 19, 13, 1, 92.3, 56.45, 240, 1.22),
+ (@g, 14, 1, 20, 13, 1, 99.3, 42.18, 236, 1.31),
+ (@g, 36, 8, 12, 20, 3, 58.4, 40.37, 139, 0.52),
+ (@g, 37, 8, 15, 15, 5, 62.4, 34.03, 145, 0.77),
+ (@g, 38, 8, 13, 16, 2, 66.6, 47.59, 150, 0.69),
+ (@g, 39, 8, 13, 17, 1, 56.5, 58.56, 139, 0.6),
+ (@g, 40, 8, 15, 15, 4, 78.5, 37.80, 179, 0.87);
+-- Rangsit Rockets 2 : 1 Bangkadi Blaze
+SET @m = (SELECT id FROM matches WHERE stage_id = 2 AND bracket_round = 1 AND bracket_slot = 2);
+INSERT INTO match_games (match_id, map_name, team1_rounds, team2_rounds, winner_team_id, duration_seconds) VALUES
+ (@m, 'Ancient', 13, 11, 4, 2832);
+SET @g = LAST_INSERT_ID();
+INSERT INTO player_game_stats (game_id, player_id, team_id, kills, deaths, assists, adr, headshot_percentage, avg_score, rating) VALUES
+ (@g, 10, 4, 16, 16, 1, 68.0, 29.41, 173, 0.8),
+ (@g, 11, 4, 14, 16, 4, 70.0, 45.45, 162, 0.75),
+ (@g, 12, 4, 18, 16, 3, 72.8, 28.32, 163, 0.9),
+ (@g, 19, 4, 15, 14, 3, 57.4, 29.17, 133, 0.77),
+ (@g, 20, 4, 19, 14, 7, 84.8, 32.69, 194, 1.11),
+ (@g, 21, 5, 15, 15, 9, 70.3, 46.14, 171, 0.82),
+ (@g, 22, 5, 16, 16, 1, 68.4, 55.26, 163, 0.81),
+ (@g, 23, 5, 13, 24, 4, 51.9, 49.39, 121, 0.44),
+ (@g, 24, 5, 12, 18, 5, 55.5, 59.67, 147, 0.54),
+ (@g, 25, 5, 19, 15, 2, 85.1, 27.10, 210, 1.06);
+INSERT INTO match_games (match_id, map_name, team1_rounds, team2_rounds, winner_team_id, duration_seconds) VALUES
+ (@m, 'Anubis', 11, 13, 5, 2616);
+SET @g = LAST_INSERT_ID();
+INSERT INTO player_game_stats (game_id, player_id, team_id, kills, deaths, assists, adr, headshot_percentage, avg_score, rating) VALUES
+ (@g, 10, 4, 13, 20, 9, 50.1, 46.58, 117, 0.49),
+ (@g, 11, 4, 11, 18, 7, 41.8, 27.66, 88, 0.41),
+ (@g, 12, 4, 16, 19, 8, 73.1, 58.15, 184, 0.75),
+ (@g, 19, 4, 15, 18, 9, 66.3, 39.05, 152, 0.7),
+ (@g, 20, 4, 13, 16, 4, 55.6, 45.63, 133, 0.62),
+ (@g, 21, 5, 21, 13, 7, 90.3, 42.04, 224, 1.29),
+ (@g, 22, 5, 22, 12, 8, 90.5, 38.06, 223, 1.41),
+ (@g, 23, 5, 14, 16, 5, 57.3, 57.08, 136, 0.66),
+ (@g, 24, 5, 19, 16, 1, 77.1, 32.07, 201, 0.97),
+ (@g, 25, 5, 23, 11, 3, 96.2, 35.59, 249, 1.59);
+INSERT INTO match_games (match_id, map_name, team1_rounds, team2_rounds, winner_team_id, duration_seconds) VALUES
+ (@m, 'Train', 13, 10, 4, 2369);
+SET @g = LAST_INSERT_ID();
+INSERT INTO player_game_stats (game_id, player_id, team_id, kills, deaths, assists, adr, headshot_percentage, avg_score, rating) VALUES
+ (@g, 10, 4, 20, 13, 7, 86.5, 36.74, 215, 1.22),
+ (@g, 11, 4, 16, 15, 1, 72.1, 33.90, 188, 0.87),
+ (@g, 12, 4, 15, 14, 4, 66.5, 49.09, 170, 0.83),
+ (@g, 19, 4, 15, 13, 7, 68.1, 46.60, 158, 0.89),
+ (@g, 20, 4, 17, 12, 5, 73.0, 59.13, 168, 1.07),
+ (@g, 21, 5, 15, 15, 6, 61.9, 42.54, 135, 0.76),
+ (@g, 22, 5, 14, 18, 4, 75.8, 57.95, 172, 0.73),
+ (@g, 23, 5, 14, 19, 6, 72.2, 37.95, 163, 0.69),
+ (@g, 24, 5, 15, 20, 9, 76.1, 35.80, 182, 0.72),
+ (@g, 25, 5, 19, 14, 8, 93.6, 25.62, 230, 1.17);
+-- Siam Phoenix 1 : 2 Ayutthaya Archers
+SET @m = (SELECT id FROM matches WHERE stage_id = 2 AND bracket_round = 1 AND bracket_slot = 3);
+INSERT INTO match_games (match_id, map_name, team1_rounds, team2_rounds, winner_team_id, duration_seconds) VALUES
+ (@m, 'Train', 13, 10, 2, 2668);
+SET @g = LAST_INSERT_ID();
+INSERT INTO player_game_stats (game_id, player_id, team_id, kills, deaths, assists, adr, headshot_percentage, avg_score, rating) VALUES
+ (@g, 4, 2, 16, 16, 8, 77.9, 48.66, 177, 0.87),
+ (@g, 5, 2, 14, 14, 1, 72.9, 27.49, 162, 0.84),
+ (@g, 6, 2, 18, 14, 4, 81.0, 37.33, 185, 1.05),
+ (@g, 15, 2, 16, 14, 7, 70.0, 28.64, 186, 0.9),
+ (@g, 16, 2, 17, 14, 4, 84.7, 43.36, 191, 1.03),
+ (@g, 31, 7, 16, 15, 1, 79.5, 46.23, 198, 0.92),
+ (@g, 32, 7, 13, 16, 6, 62.1, 30.67, 164, 0.66),
+ (@g, 33, 7, 15, 20, 1, 63.7, 52.22, 169, 0.64),
+ (@g, 34, 7, 14, 20, 5, 62.1, 57.96, 167, 0.6),
+ (@g, 35, 7, 18, 13, 6, 76.9, 34.28, 170, 1.07);
+INSERT INTO match_games (match_id, map_name, team1_rounds, team2_rounds, winner_team_id, duration_seconds) VALUES
+ (@m, 'Dust2', 5, 13, 7, 1890);
+SET @g = LAST_INSERT_ID();
+INSERT INTO player_game_stats (game_id, player_id, team_id, kills, deaths, assists, adr, headshot_percentage, avg_score, rating) VALUES
+ (@g, 4, 2, 11, 16, 7, 60.8, 59.93, 150, 0.58),
+ (@g, 5, 2, 11, 16, 6, 74.1, 33.40, 184, 0.67),
+ (@g, 6, 2, 10, 14, 6, 63.0, 59.80, 168, 0.61),
+ (@g, 15, 2, 12, 16, 4, 72.9, 32.44, 179, 0.7),
+ (@g, 16, 2, 10, 16, 5, 52.6, 33.40, 126, 0.49),
+ (@g, 31, 7, 15, 11, 4, 92.1, 33.85, 221, 1.16),
+ (@g, 32, 7, 12, 12, 5, 62.8, 55.06, 143, 0.77),
+ (@g, 33, 7, 15, 11, 8, 92.2, 50.78, 232, 1.16),
+ (@g, 34, 7, 16, 10, 7, 87.4, 52.21, 225, 1.26),
+ (@g, 35, 7, 15, 10, 8, 81.2, 32.95, 206, 1.17);
+INSERT INTO match_games (match_id, map_name, team1_rounds, team2_rounds, winner_team_id, duration_seconds) VALUES
+ (@m, 'Inferno', 10, 13, 7, 2323);
+SET @g = LAST_INSERT_ID();
+INSERT INTO player_game_stats (game_id, player_id, team_id, kills, deaths, assists, adr, headshot_percentage, avg_score, rating) VALUES
+ (@g, 4, 2, 10, 22, 3, 46.0, 41.15, 109, 0.4),
+ (@g, 5, 2, 14, 19, 2, 69.8, 51.30, 166, 0.67),
+ (@g, 6, 2, 13, 18, 2, 66.8, 31.96, 175, 0.64),
+ (@g, 15, 2, 14, 17, 5, 62.5, 29.55, 161, 0.67),
+ (@g, 16, 2, 16, 16, 5, 76.0, 42.99, 172, 0.86),
+ (@g, 31, 7, 20, 13, 1, 97.1, 36.73, 241, 1.29),
+ (@g, 32, 7, 15, 14, 3, 66.9, 34.19, 174, 0.84),
+ (@g, 33, 7, 14, 15, 9, 55.7, 50.37, 139, 0.68),
+ (@g, 34, 7, 17, 14, 9, 76.2, 47.27, 190, 0.98),
+ (@g, 35, 7, 19, 11, 8, 91.6, 40.99, 223, 1.36);
 
 -- quick checks
 SELECT COUNT(*) AS players FROM players;
