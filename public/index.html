@@ -30,7 +30,11 @@
       <button type="button" role="tab" data-view="overview" class="active" aria-selected="true">Overview</button>
       <button type="button" role="tab" data-view="matches" aria-selected="false">Matches</button>
       <button type="button" role="tab" data-view="bracket" aria-selected="false">Bracket</button>
+      <button type="button" role="tab" data-view="teams" aria-selected="false">Teams</button>
     </div>
+
+    <!-- Teams tab: every team in the event with its players on the event's start date -->
+    <div id="view-teams" class="hidden"><div class="team-grid" id="teamCards"></div></div>
 
     <div id="view-bracket" class="hidden"><div id="brackets"></div></div>
 
@@ -112,7 +116,7 @@
 
     // ---------- event + tab are kept in the URL: index.html?event=1&tab=bracket ----------
     const params = new URLSearchParams(location.search);
-    const VIEWS = ['overview', 'matches', 'bracket'];
+    const VIEWS = ['overview', 'matches', 'bracket', 'teams'];
     let view = VIEWS.includes(params.get('tab')) ? params.get('tab') : 'overview';
 
     function saveUrl() {
@@ -347,6 +351,27 @@
         || '<tr><td colspan="5" class="empty">No teams have joined this event yet.</td></tr>';
 
       await loadBracket(id);
+      await loadTeams(id);
+    }
+
+    // Teams tab: one card per team, players link to their profile
+    async function loadTeams(id) {
+      const teams = await api('GET', `/events/${id}/teams`);
+      document.getElementById('teamCards').innerHTML = teams.map((t) => `
+        <section class="card team-card">
+          <div class="team-card-head">
+            ${teamBadge(t.name)}
+            <div><h2>${esc(t.name)}</h2>
+              <span class="muted">${t.seed ? 'Seed ' + esc(t.seed) + ' · ' : ''}${t.wins} W - ${t.losses} L</span></div>
+          </div>
+          <ul class="roster">
+            ${t.players.map((p) => `
+              <li><a class="player-link" href="players.html?id=${p.id}"><b>${esc(p.handle)}</b></a>
+                <span>${esc(p.real_name)}</span><em>${esc(p.role || '')}</em></li>`).join('')
+              || '<li class="empty">No players listed for this event.</li>'}
+          </ul>
+        </section>`).join('')
+        || '<div class="card"><p class="empty">No teams have joined this event yet.</p></div>';
     }
 
     async function showMatch(id) {

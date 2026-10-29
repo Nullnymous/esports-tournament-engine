@@ -55,6 +55,45 @@ exports.getOne = async (req, res) => {
   }
 };
 
+// GET /events/:id/teams  -> teams of the event, their W-L in it, and their players
+// The roster is the one on the event's start date (roster_membership joined_at / left_at),
+// so an old event shows the players a team had back then.
+exports.teams = async (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Event id must be a positive whole number.' });
+  try {
+    const [events] = await pool.execute('SELECT id FROM events WHERE id = ?', [id]);
+    if (events.length === 0) return res.status(404).json({ error: 'Event not found.' });
+
+    const [teams] = await pool.execute(
+      `SELECT t.id, t.name, et.seed, et.status,
+              COUNT(CASE WHEN m.status = 'finished' AND m.winner_team_id = t.id THEN 1 END) AS wins,
+              COUNT(CASE WHEN m.status = 'finished' AND m.winner_team_id <> t.id THEN 1 END) AS losses
+         FROM event_teams et
+         JOIN teams t ON t.id = et.team_id
+         LEFT JOIN event_stages s ON s.event_id = et.event_id
+         LEFT JOIN matches m ON m.stage_id = s.id AND (m.team1_id = t.id OR m.team2_id = t.id)
+        WHERE et.event_id = ?
+        GROUP BY t.id, t.name, et.seed, et.status
+        ORDER BY et.seed IS NULL, CAST(et.seed AS UNSIGNED), t.name`, [id]);
+
+    const [players] = await pool.execute(
+      `SELECT r.team_id, p.id, p.handle, p.real_name, r.role
+         FROM events e
+         JOIN event_teams et       ON et.event_id = e.id
+         JOIN roster_membership r  ON r.team_id = et.team_id
+         JOIN players p            ON p.id = r.player_id
+        WHERE e.id = ?
+          AND r.joined_at <= e.start_date
+          AND (r.left_at IS NULL OR r.left_at >= e.start_date)
+        ORDER BY r.role = 'IGL' DESC, p.handle`, [id]);
+
+    res.json(teams.map((t) => ({ ...t, players: players.filter((p) => p.team_id === t.id) })));
+  } catch (err) {
+    fail(res, err);
+  }
+};
+
 // GET /events/:id/standings  -> stored procedure
 exports.standings = async (req, res) => {
   const id = toId(req.params.id);

@@ -424,3 +424,16 @@ footer.credits a { color: var(--muted); }
 .re-stats th, .re-stats td { padding: 4px 6px; }
 .re-stats input { width: 64px; min-height: 32px; padding: 4px 6px; }
 .re-stats tr.re-team td { color: var(--muted); font-size: 13px; font-weight: 600; padding-top: 10px; border-bottom: none; }
+
+/* ---------- Teams tab: one card per team in the event ---------- */
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.team-grid > .card { margin: 0; }
+.team-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.team-card-head h2 { margin: 0 0 2px; font-size: 20px; }
+.team-card-head .muted { margin: 0; }
+.roster { list-style: none; margin: 0; padding: 0; }
+.roster li { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 8px; align-items: baseline;
+  padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.roster li span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roster li em { font-style: normal; font-size: 12px; color: var(--muted); }
+.roster li.empty { display: block; color: var(--muted); }
