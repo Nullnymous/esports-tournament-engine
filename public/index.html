@@ -30,11 +30,7 @@
       <button type="button" role="tab" data-view="overview" class="active" aria-selected="true">Overview</button>
       <button type="button" role="tab" data-view="matches" aria-selected="false">Matches</button>
       <button type="button" role="tab" data-view="bracket" aria-selected="false">Bracket</button>
-      <button type="button" role="tab" data-view="teams" aria-selected="false">Teams</button>
     </div>
-
-    <!-- Teams tab: every team in the event with its players on the event's start date -->
-    <div id="view-teams" class="hidden"><div class="team-grid" id="teamCards"></div></div>
 
     <div id="view-bracket" class="hidden"><div id="brackets"></div></div>
 
@@ -92,6 +88,13 @@
         </section>
       </div>
     </div>
+
+    <!-- like "Participating Teams" on vlr.gg: players are hidden until you ask for them -->
+    <section class="card">
+      <h2 class="split-head">Participating teams
+        <button type="button" class="small light" id="rosterBtn" aria-expanded="false" aria-controls="teamCards">Show rosters</button></h2>
+      <div class="team-grid hide-rosters" id="teamCards"></div>
+    </section>
     </div>
   </main>
   <footer class="credits">Team icons by Lorc and Delapouite from <a href="https://game-icons.net" rel="noopener">game-icons.net</a>, licensed CC BY 3.0.</footer>
@@ -116,7 +119,7 @@
 
     // ---------- event + tab are kept in the URL: index.html?event=1&tab=bracket ----------
     const params = new URLSearchParams(location.search);
-    const VIEWS = ['overview', 'matches', 'bracket', 'teams'];
+    const VIEWS = ['overview', 'matches', 'bracket'];
     let view = VIEWS.includes(params.get('tab')) ? params.get('tab') : 'overview';
 
     function saveUrl() {
@@ -354,14 +357,14 @@
       await loadTeams(id);
     }
 
-    // Teams tab: one card per team, players link to their profile
+    // Participating teams (Overview): one card per team, players link to their profile
     async function loadTeams(id) {
       const teams = await api('GET', `/events/${id}/teams`);
       document.getElementById('teamCards').innerHTML = teams.map((t) => `
-        <section class="card team-card">
+        <div class="card team-card">
           <div class="team-card-head">
             ${teamBadge(t.name)}
-            <div><h2>${esc(t.name)}</h2>
+            <div><h3>${esc(t.name)}</h3>
               <span class="muted">${t.seed ? 'Seed ' + esc(t.seed) + ' · ' : ''}${t.wins} W - ${t.losses} L</span></div>
           </div>
           <ul class="roster">
@@ -370,9 +373,14 @@
                 <span>${esc(p.real_name)}</span><em>${esc(p.role || '')}</em></li>`).join('')
               || '<li class="empty">No players listed for this event.</li>'}
           </ul>
-        </section>`).join('')
-        || '<div class="card"><p class="empty">No teams have joined this event yet.</p></div>';
+        </div>`).join('')
+        || '<p class="empty">No teams have joined this event yet.</p>';
     }
+    document.getElementById('rosterBtn').onclick = (e) => {
+      const hidden = document.getElementById('teamCards').classList.toggle('hide-rosters');
+      e.target.textContent = hidden ? 'Show rosters' : 'Hide rosters';
+      e.target.setAttribute('aria-expanded', !hidden);
+    };
 
     async function showMatch(id) {
       const m = await api('GET', `/matches/${id}`);

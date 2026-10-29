@@ -425,11 +425,14 @@ footer.credits a { color: var(--muted); }
 .re-stats input { width: 64px; min-height: 32px; padding: 4px 6px; }
 .re-stats tr.re-team td { color: var(--muted); font-size: 13px; font-weight: 600; padding-top: 10px; border-bottom: none; }
 
-/* ---------- Teams tab: one card per team in the event ---------- */
-.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
-.team-grid > .card { margin: 0; }
+/* ---------- Participating teams (Overview): one small card per team ---------- */
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.team-card { margin: 0; padding: 14px; background: var(--panel-2); }
+.team-grid.hide-rosters .roster { display: none; }
+.team-grid.hide-rosters .team-card-head { margin-bottom: 0; }
 .team-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.team-card-head h2 { margin: 0 0 2px; font-size: 20px; }
+.team-card-head h3 { margin: 0 0 2px; font-size: 18px; color: var(--text); }
+h2.split-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .team-card-head .muted { margin: 0; }
 .roster { list-style: none; margin: 0; padding: 0; }
 .roster li { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 8px; align-items: baseline;
