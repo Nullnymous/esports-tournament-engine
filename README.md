@@ -27,6 +27,7 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
   - Overview: scoreboard of the latest match, latest results, up next, standings + wins chart, top players, participating teams (like vlr.gg: name, big logo, seed; hover a card (tap on a phone), or **Show rosters** for all, to see the players each team had on the event's start date, from `roster_membership.joined_at` / `left_at`)
   - Matches: every match (filter by stage / status, grouped by day), click a match for maps + player stats
   - Bracket: see below
+- `teams.html` - all teams with search; `teams.html?id=N` = team page (current players, former players from `roster_membership.left_at`, latest results, up next, events it played). Team names on the other pages link here
 - `players.html` - all players with search; `players.html?id=N` = profile (rating, ACS, ADR, K/D, team history, recent maps) + compare with another player
 - Bracket tab (on `index.html`, `index.html?event=N&tab=bracket`) - knockout bracket of the chosen event (4/8/16 teams), both halves meet at the final, winners' path in yellow. Drawn by `public/bracket.js`. The old `bracket.html` link sends you here.
 - `admin.html` - manage tabs (Events, Teams, Players, Matches, Users). Players: move a player to another team. Matches: **Result** opens a form to enter every map and the player stats
@@ -37,7 +38,7 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 | POST | /auth/register, /auth/login, /auth/logout · GET /auth/me | anyone |
 | GET | /events, /events/:id, /events/:id/teams, /events/:id/standings, /events/:id/bracket, /events/:id/leaderboard | anyone |
 | POST / PATCH / DELETE | /events, /events/:id, /events/:id/stages (+ /:stageId), /events/:id/teams | admin, developer |
-| GET | /teams, /teams/:id, /players, /players/:id, /players/compare?a=&b=, /matches?event_id=, /matches/:id | anyone |
+| GET | /teams, /teams/:id (+ former players, matches, events), /players, /players/:id, /players/compare?a=&b=, /matches?event_id=, /matches/:id | anyone |
 | POST / PATCH / DELETE | /teams, /players, /matches (+ /:id) | admin, developer |
 | POST | /matches/:id/result (maps + stats), /players/:id/transfer | admin, developer |
 | GET / PATCH / DELETE | /users, /users/:id/role, /users/:id | developer |
@@ -51,7 +52,7 @@ utils/passwords.js   scrypt hash + verify
 utils/http.js        toId(), isDate(), fail() generic 500, FK / CHECK / SIGNAL helpers
 routes/*.js          URL -> middleware -> controller
 controllers/*.js     SQL, always with ? placeholders
-public/              index.html (Overview / Matches / Bracket tabs), bracket.js, players.html, admin.html, common.js, style.css
+public/              index.html (Overview / Matches / Bracket tabs), bracket.js, teams.html, players.html, admin.html, common.js, style.css
 public/logos/        team logos (game-icons.net, CC BY 3.0 - see CREDITS.txt)
 sql/                 01-04 scripts
 ```

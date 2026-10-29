@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MatchPoint - Teams</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Match<span>Point</span></h1>
+    <nav>
+      <a href="index.html">Tournaments</a>
+      <a href="teams.html" class="active">Teams</a>
+      <a href="players.html">Players</a>
+      <a href="admin.html" id="manageLink" class="hidden">Manage</a>
+    </nav>
+    <div id="who"></div>
+  </header>
+
+  <main>
+    <!-- list of all teams -->
+    <section id="listView">
+      <div class="list-head">
+        <h2 class="page-title">Teams</h2>
+        <input id="search" type="search" placeholder="Search by team name" aria-label="Search teams">
+      </div>
+      <div class="team-grid" id="teamGrid"></div>
+    </section>
+
+    <!-- one team's page (teams.html?id=3) -->
+    <section id="profileView" class="hidden">
+      <p><a href="teams.html" class="back-link">All teams</a></p>
+      <div class="profile-head" id="profileHead"></div>
+
+      <div class="row">
+        <div class="col-wide side-stack">
+          <section class="card">
+            <h2>Latest results</h2>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Date</th><th>Event</th><th>Opponent</th><th>Result</th></tr></thead>
+              <tbody id="resultRows"></tbody>
+            </table></div>
+          </section>
+          <section class="card">
+            <h2>Up next</h2>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Date</th><th>Event</th><th>Opponent</th><th></th></tr></thead>
+              <tbody id="nextRows"></tbody>
+            </table></div>
+          </section>
+        </div>
+        <div class="col-narrow side-stack">
+          <section class="card">
+            <h2>Players</h2>
+            <ul class="history" id="rosterList"></ul>
+          </section>
+          <section class="card">
+            <h2>Former players</h2>
+            <ul class="history" id="formerList"></ul>
+          </section>
+          <section class="card">
+            <h2>Events</h2>
+            <ul class="history" id="eventList"></ul>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="credits">Team icons by Lorc and Delapouite from <a href="https://game-icons.net" rel="noopener">game-icons.net</a>, licensed CC BY 3.0.</footer>
+  <div id="msg"></div>
+
+  <script src="common.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const teamId = Number(new URLSearchParams(location.search).get('id')) || null;
+    let teams = [];
+
+    // ---------- list ----------
+    function drawList() {
+      const q = $('search').value.trim().toLowerCase();
+      const shown = teams.filter((t) => !q || t.name.toLowerCase().includes(q));
+      $('teamGrid').innerHTML = shown.map((t) => `
+        <a class="team-card team-link" href="teams.html?id=${t.id}">
+          <h3>${esc(t.name)}</h3>
+          <div class="tc-body"><div class="tc-logo">${teamBadge(t.name)}</div></div>
+          <div class="tc-foot">${t.players} ${t.players === 1 ? 'player' : 'players'}</div>
+        </a>`).join('') || '<p class="empty">No teams match your search.</p>';
+    }
+
+    // ---------- one team ----------
+    // a match from this team's side: opponent, our score first, won / lost
+    function side(m, name) {
+      const home = m.team1 === name;
+      return {
+        opponent: home ? m.team2 : m.team1,
+        score: home ? `${m.team1_score} : ${m.team2_score}` : `${m.team2_score} : ${m.team1_score}`,
+        won: m.winner === name,
+      };
+    }
+    const matchLink = (m) => `index.html?event=${m.event_id}&tab=matches`;
+
+    async function drawTeam(id) {
+      const t = await api('GET', `/teams/${id}`);
+      document.title = `${t.name} - MatchPoint`;
+      $('profileHead').innerHTML = `
+        ${teamBadge(t.name)}
+        <div><h2 class="page-title">${esc(t.name)}</h2>
+          <p class="muted-line">${t.roster.length} players, ${t.events.length} ${t.events.length === 1 ? 'event' : 'events'}</p></div>`;
+
+      const played = t.matches.filter((m) => m.status !== 'scheduled').reverse();
+      const next = t.matches.filter((m) => m.status === 'scheduled');
+      $('resultRows').innerHTML = played.map((m) => {
+        const s = side(m, t.name);
+        const res = m.status === 'live' ? '<span class="badge live">Live</span>'
+          : `<span class="badge ${s.won ? 'finished' : ''}">${s.won ? 'Win' : 'Loss'}</span>`;
+        return `<tr><td>${esc(shortDate((m.scheduled_at || '').slice(0, 10)))}</td>
+          <td><a class="player-link" href="${matchLink(m)}">${esc(m.event)}</a><span class="sub">${esc(m.stage)}</span></td>
+          <td><span class="team-cell">${teamBadge(s.opponent)}${esc(s.opponent || 'TBD')}</span></td>
+          <td>${res} <b>${s.score}</b></td></tr>`;
+      }).join('') || '<tr><td colspan="4" class="empty">No matches played yet.</td></tr>';
+
+      $('nextRows').innerHTML = next.map((m) => {
+        const s = side(m, t.name);
+        return `<tr><td>${m.scheduled_at ? esc(shortDate(m.scheduled_at.slice(0, 10))) + ', ' + esc(m.scheduled_at.slice(11, 16)) : 'Time not set'}</td>
+          <td><a class="player-link" href="${matchLink(m)}">${esc(m.event)}</a><span class="sub">${esc(m.stage)}</span></td>
+          <td><span class="team-cell">${teamBadge(s.opponent)}${esc(s.opponent || 'TBD')}</span></td>
+          <td>${esc(m.format)}</td></tr>`;
+      }).join('') || '<tr><td colspan="4" class="empty">No matches to play.</td></tr>';
+
+      const person = (p, when) => `
+        <li>${teamBadge(t.name)}<div><a class="player-link" href="players.html?id=${p.id}"><b>${esc(p.handle)}</b></a>
+          <span>${esc(p.real_name)}, ${esc(p.role || 'Player')}, ${when}</span></div></li>`;
+      $('rosterList').innerHTML = t.roster.map((p) => person(p, 'since ' + esc(shortDate(p.joined_at)))).join('')
+        || '<li class="empty">No players right now.</li>';
+      $('formerList').innerHTML = t.former.map((p) => person(p, esc(shortDate(p.joined_at)) + ' to ' + esc(shortDate(p.left_at)))).join('')
+        || '<li class="empty">No former players.</li>';
+      $('eventList').innerHTML = t.events.map((e) => `
+        <li><div><a class="player-link" href="index.html?event=${e.id}"><b>${esc(e.name)}</b></a>
+          <span>${esc(shortDate(e.start_date))}${e.end_date ? ' to ' + esc(shortDate(e.end_date)) : ''}${e.seed ? ', seed #' + esc(e.seed) : ''}</span></div></li>`).join('')
+        || '<li class="empty">Not in any event yet.</li>';
+    }
+
+    async function start() {
+      await loadTeamLogos();
+      if (teamId) {
+        $('listView').classList.add('hidden');
+        $('profileView').classList.remove('hidden');
+        await drawTeam(teamId);
+      } else {
+        teams = await api('GET', '/teams');
+        drawList();
+        $('search').oninput = drawList;
+      }
+    }
+
+    setupLogin((user) => {
+      if (user && (user.role === 'admin' || user.role === 'developer')) $('manageLink').classList.remove('hidden');
+    });
+    start().catch((e) => showMsg(e.message, false));
+  </script>
+</body>
+</html>

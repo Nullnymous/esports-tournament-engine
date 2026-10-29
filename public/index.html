@@ -11,6 +11,7 @@
     <h1>Match<span>Point</span></h1>
     <nav>
       <a href="index.html" class="active">Tournaments</a>
+      <a href="teams.html">Teams</a>
       <a href="players.html">Players</a>
       <a href="admin.html" id="manageLink" class="hidden">Manage</a>
     </nav>
@@ -349,7 +350,7 @@
           <td class="num">${p.maps}</td><td class="num"><b>${p.rating.toFixed(2)}</b></td></tr>`).join('')
         || '<tr><td colspan="4" class="empty">No player stats recorded for this event yet.</td></tr>';
       document.getElementById('standingRows').innerHTML = table.map((t, i) => `
-        <tr class="${i === 0 && t.wins > 0 ? 'leader' : ''}"><td>${i + 1}</td><td class="team-name"><span class="team-cell">${teamBadge(t.team)}${esc(t.team)}</span></td>
+        <tr class="${i === 0 && t.wins > 0 ? 'leader' : ''}"><td>${i + 1}</td><td class="team-name"><span class="team-cell">${teamBadge(t.team)}<a class="player-link" href="teams.html?id=${t.team_id}">${esc(t.team)}</a></span></td>
           <td class="num">${t.played}</td><td class="num">${t.wins}</td><td class="num">${t.losses}</td></tr>`).join('')
         || '<tr><td colspan="5" class="empty">No teams have joined this event yet.</td></tr>';
 
@@ -366,7 +367,7 @@
       const box = document.getElementById('teamCards');
       box.innerHTML = teams.map((t) => `
         <div class="team-card">
-          <h3>${esc(t.name)}</h3>
+          <h3><a class="player-link" href="teams.html?id=${t.id}">${esc(t.name)}</a></h3>
           <div class="tc-body" tabindex="0" aria-label="Players of ${esc(t.name)}">
             <div class="tc-logo">${teamBadge(t.name)}</div>
             <ul class="roster">

@@ -443,3 +443,9 @@ h2.split-head { display: flex; justify-content: space-between; align-items: cent
 .roster li + li { border-top: 1px solid var(--line); }
 .roster li em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--muted); }
 .roster li.empty { justify-content: center; color: var(--muted); font-weight: 500; }
+
+/* ---------- teams.html ---------- */
+a.team-card { color: inherit; text-decoration: none; }
+a.team-card:hover .tc-body { background: #26384A; }
+a.team-card:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+td .sub { display: block; font-size: 12px; color: var(--muted); }

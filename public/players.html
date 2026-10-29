@@ -11,6 +11,7 @@
     <h1>Match<span>Point</span></h1>
     <nav>
       <a href="index.html">Tournaments</a>
+      <a href="teams.html">Teams</a>
       <a href="players.html" class="active">Players</a>
       <a href="admin.html" id="manageLink" class="hidden">Manage</a>
     </nav>
@@ -88,7 +89,7 @@
       $('profileHead').innerHTML = `
         ${teamBadge(current ? current.team : null)}
         <div><h2 class="page-title">${esc(d.player.handle)}</h2>
-          <p class="muted-line">${esc(d.player.real_name)}${current ? `, ${esc(current.team)}${current.role ? ` (${esc(current.role)})` : ''}` : ', free agent'}</p></div>`;
+          <p class="muted-line">${esc(d.player.real_name)}${current ? `, <a class="player-link" href="teams.html?id=${current.team_id}">${esc(current.team)}</a>${current.role ? ` (${esc(current.role)})` : ''}` : ', free agent'}</p></div>`;
       const tile = (val, label) => `<div class="tile"><b>${val}</b><span>${label}</span></div>`;
       $('statTiles').innerHTML = tile(fmt(t.rating), 'Rating') + tile(fmt(t.acs, 0), 'Average combat score')
         + tile(fmt(t.adr, 0), 'Damage per round') + tile(fmt(t.kd), 'Kills per death') + tile(t.maps, 'Maps played');
@@ -103,7 +104,7 @@
         || '<tr><td colspan="7" class="empty">No maps played yet.</td></tr>';
 
       $('historyList').innerHTML = d.roster.map((r) => `
-        <li>${teamBadge(r.team)}<div><b>${esc(r.team)}</b>
+        <li>${teamBadge(r.team)}<div><a class="player-link" href="teams.html?id=${r.team_id}"><b>${esc(r.team)}</b></a>
           <span>${esc(r.role || 'Player')}, ${esc(shortDate(r.joined_at))} to ${r.left_at ? esc(shortDate(r.left_at)) : 'now'}</span></div></li>`).join('')
         || '<li class="empty">No team history.</li>';
 
