@@ -359,14 +359,15 @@
 
     // Participating teams (Overview), laid out like vlr.gg:
     // name on top, big logo in the middle, seed + W-L at the bottom.
-    // Click a card to swap its logo for the players; "Show rosters" swaps every card.
+    // Hover a card (or tab to it) to see its players; "Show rosters" shows every card.
+    // Touch screens have no hover, so there a tap flips the card.
     async function loadTeams(id) {
       const teams = await api('GET', `/events/${id}/teams`);
       const box = document.getElementById('teamCards');
       box.innerHTML = teams.map((t) => `
         <div class="team-card">
           <h3>${esc(t.name)}</h3>
-          <div class="tc-body" tabindex="0" role="button" aria-pressed="false" aria-label="Show the players of ${esc(t.name)}">
+          <div class="tc-body" tabindex="0" aria-label="Players of ${esc(t.name)}">
             <div class="tc-logo">${teamBadge(t.name)}</div>
             <ul class="roster">
               ${t.players.map((p) => `
@@ -378,17 +379,20 @@
         </div>`).join('')
         || '<p class="empty">No teams have joined this event yet.</p>';
 
-      box.querySelectorAll('.tc-body').forEach((body) => {
-        const flip = () => { setRoster(body.parentElement, !body.parentElement.classList.contains('show-roster')); syncRosterBtn(); };
-        body.onclick = (e) => { if (!e.target.closest('a')) flip(); };   // a player link still opens the profile
-        body.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('a')) { e.preventDefault(); flip(); } };
-      });
+      if (matchMedia('(hover: none)').matches) {
+        box.querySelectorAll('.tc-body').forEach((body) => {
+          body.onclick = (e) => {
+            if (e.target.closest('a')) return;   // a player link still opens the profile
+            setRoster(body.parentElement, !body.parentElement.classList.contains('show-roster'));
+            syncRosterBtn();
+          };
+        });
+      }
       syncRosterBtn();
     }
 
     function setRoster(card, on) {
       card.classList.toggle('show-roster', on);
-      card.querySelector('.tc-body').setAttribute('aria-pressed', on);
     }
     // button says "Hide rosters" only when every card shows its players
     function syncRosterBtn() {
