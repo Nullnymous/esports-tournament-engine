@@ -412,6 +412,7 @@ footer.credits a { color: var(--muted); }
 .player-link:hover { text-decoration: underline; }
 .side-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .side-stack > .card { margin: 0; }
+.side-stack > .card:last-child { margin-bottom: 20px; }   /* keep the usual gap before the next section */
 
 /* result editor (Manage > Matches) */
 .result-editor { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 18px; }
