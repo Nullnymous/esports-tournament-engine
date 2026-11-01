@@ -24,7 +24,8 @@
       <p class="muted">Update the name and picture shown on your account.</p>
       <form id="profileForm" class="settings-form">
         <div class="picture-editor">
-          <img id="picturePreview" class="profile-picture" alt="Profile picture preview">
+          <img id="picturePreview" class="profile-picture hidden" alt="Profile picture preview">
+          <span id="pictureInitials" class="profile-picture initials" aria-hidden="true"></span>
           <div><b id="previewName"></b><span>Profile picture</span></div>
         </div>
         <label class="field">Name
@@ -47,12 +48,25 @@
   <script src="common.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
+    // no picture (or a link that does not load) -> show the initials, made here in the page.
+    // Nothing is fetched from another site, so this works offline and cannot loop.
+    function showInitials() {
+      $('picturePreview').classList.add('hidden');
+      $('pictureInitials').classList.remove('hidden');
+    }
     function paintPreview() {
       const name = $('displayName').value.trim() || currentUser.username;
       $('previewName').textContent = name;
-      $('picturePreview').src = $('pictureUrl').value.trim() || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=22323F&color=EDF1F4`;
+      $('pictureInitials').textContent = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+      const url = $('pictureUrl').value.trim();
+      if (!url) { showInitials(); return; }
+      $('picturePreview').classList.remove('hidden');
+      $('pictureInitials').classList.add('hidden');
+      $('picturePreview').src = url;
     }
     setupLogin((user) => {
+      // same as the other pages: only admin / developer see the Manage link
+      if (user && (user.role === 'admin' || user.role === 'developer')) $('manageLink').classList.remove('hidden');
       if (!user) { $('signInCard').classList.remove('hidden'); return; }
       $('settingsCard').classList.remove('hidden');
       $('displayName').value = user.display_name || user.username;
@@ -60,9 +74,7 @@
       paintPreview();
       $('displayName').addEventListener('input', paintPreview);
       $('pictureUrl').addEventListener('input', paintPreview);
-      $('picturePreview').addEventListener('error', () => {
-        $('picturePreview').src = `https://ui-avatars.com/api/?name=${encodeURIComponent($('previewName').textContent)}&background=22323F&color=EDF1F4`;
-      });
+      $('picturePreview').addEventListener('error', showInitials);
       $('profileForm').addEventListener('submit', async (event) => {
         event.preventDefault();
         $('formError').textContent = '';
@@ -81,6 +93,7 @@
               headerPicture = document.createElement('img');
               headerPicture.className = 'who-avatar';
               headerPicture.alt = '';
+              headerPicture.onerror = () => headerPicture.remove();   // broken link: just show the name
               header.prepend(headerPicture);
             }
             headerPicture.src = currentUser.profile_picture_url;

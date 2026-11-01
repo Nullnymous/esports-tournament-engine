@@ -77,6 +77,7 @@ main.wide { max-width: 1400px; }
 .picture-editor > div { display: flex; flex-direction: column; }
 .picture-editor > div span { color: var(--muted); font-size: 13px; }
 .profile-picture { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; background: var(--panel); border: 2px solid var(--line); }
+.profile-picture.initials { display: grid; place-items: center; font: 700 26px/1 var(--body); color: var(--text); }
 .hidden { display: none !important; }
 
 /* ---------- event title ---------- */
