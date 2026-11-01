@@ -204,6 +204,25 @@ input, select {
 input:focus, select:focus { border-color: #4D6780; }
 input::placeholder { color: #71839A; }
 input[type="date"], input[type="datetime-local"] { color-scheme: dark; }
+select { color-scheme: dark; }   /* browsers without the rule below still get a dark menu */
+
+/* Dropdown menus in the theme colours. appearance: base-select lets CSS style the open
+   list of a normal <select> (Chrome / Edge). Other browsers keep their own menu. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
+  select::picker-icon { color: var(--muted); transition: rotate .15s; }
+  select:open::picker-icon { rotate: 180deg; }
+  ::picker(select) {
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 6px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .45); max-height: 320px; margin-top: 6px;
+  }
+  select option { padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+  select option:hover, select option:focus-visible { background: var(--panel-2); outline: none; }
+  select option:checked { font-weight: 600; }
+  select option::checkmark { color: var(--signal); }
+}
 
 button {
   background: var(--text); color: var(--ink);
