@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account settings - MatchPoint</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Match<span>Point</span></h1>
+    <nav>
+      <a href="index.html">Tournaments</a>
+      <a href="teams.html">Teams</a>
+      <a href="players.html">Players</a>
+      <a href="admin.html" id="manageLink" class="hidden">Manage</a>
+    </nav>
+    <div id="who"></div>
+  </header>
+  <main>
+    <section class="card settings-card hidden" id="settingsCard">
+      <p class="eyebrow">YOUR ACCOUNT</p>
+      <h2 class="page-title">Profile settings</h2>
+      <p class="muted">Update the name and picture shown on your account.</p>
+      <form id="profileForm" class="settings-form">
+        <div class="picture-editor">
+          <img id="picturePreview" class="profile-picture" alt="Profile picture preview">
+          <div><b id="previewName"></b><span>Profile picture</span></div>
+        </div>
+        <label class="field">Name
+          <input id="displayName" maxlength="60" required autocomplete="name">
+        </label>
+        <label class="field">Profile picture URL
+          <input id="pictureUrl" type="url" maxlength="2048" placeholder="https://example.com/photo.jpg" autocomplete="url">
+          <small>Use a public HTTPS image link. Leave blank to remove your picture.</small>
+        </label>
+        <p id="formError" class="form-error" role="alert"></p>
+        <button type="submit">Save changes</button>
+      </form>
+    </section>
+    <section class="card hidden" id="signInCard">
+      <h2>Sign in to edit your profile</h2>
+      <p class="muted">Use the Log in button in the top right, then return to Settings.</p>
+    </section>
+  </main>
+  <div id="msg" role="status"></div>
+  <script src="common.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    function paintPreview() {
+      const name = $('displayName').value.trim() || currentUser.username;
+      $('previewName').textContent = name;
+      $('picturePreview').src = $('pictureUrl').value.trim() || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=22323F&color=EDF1F4`;
+    }
+    setupLogin((user) => {
+      if (!user) { $('signInCard').classList.remove('hidden'); return; }
+      $('settingsCard').classList.remove('hidden');
+      $('displayName').value = user.display_name || user.username;
+      $('pictureUrl').value = user.profile_picture_url || '';
+      paintPreview();
+      $('displayName').addEventListener('input', paintPreview);
+      $('pictureUrl').addEventListener('input', paintPreview);
+      $('picturePreview').addEventListener('error', () => {
+        $('picturePreview').src = `https://ui-avatars.com/api/?name=${encodeURIComponent($('previewName').textContent)}&background=22323F&color=EDF1F4`;
+      });
+      $('profileForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        $('formError').textContent = '';
+        try {
+          const result = await api('PATCH', '/auth/profile', {
+            display_name: $('displayName').value,
+            profile_picture_url: $('pictureUrl').value
+          });
+          currentUser = result.user;
+          const headerName = document.querySelector('#who .who-name');
+          if (headerName) headerName.textContent = currentUser.display_name || currentUser.username;
+          const header = document.getElementById('who');
+          let headerPicture = header.querySelector('.who-avatar');
+          if (currentUser.profile_picture_url) {
+            if (!headerPicture) {
+              headerPicture = document.createElement('img');
+              headerPicture.className = 'who-avatar';
+              headerPicture.alt = '';
+              header.prepend(headerPicture);
+            }
+            headerPicture.src = currentUser.profile_picture_url;
+          } else if (headerPicture) {
+            headerPicture.remove();
+          }
+          showMsg('Profile updated.');
+        } catch (error) { $('formError').textContent = error.message; }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -6,6 +6,7 @@ Run in this order:
 2. `sql/02_routines.sql` - the winner triggers, `event_standings` + `advance_winner` procedures
 3. `sql/03_accounts.sql` - `matchpoint_app` MySQL account (least privilege)
 4. `sql/04_sample_data.sql` - sample data (2 events, 8 teams, 24 players, 10 matches) + demo logins
+5. `sql/05_user_profiles.sql` - only for a database made before profile settings existed: adds `users.display_name` and `users.profile_picture_url`. Skip it after a fresh 01 (01 already has both columns)
 
 Running 01 again resets everything, so run 02, 03 and 04 again after it.
 
@@ -29,13 +30,14 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
   - Bracket: see below
 - `teams.html` - all teams with search; `teams.html?id=N` = team page (current players, former players from `roster_membership.left_at`, latest results, up next, events it played). Team names on the other pages link here
 - `players.html` - all players with search; `players.html?id=N` = profile (rating, ACS, ADR, K/D, team history, recent maps) + compare with another player
+- `settings.html` - signed-in users can edit their display name and profile picture URL
 - Bracket tab (on `index.html`, `index.html?event=N&tab=bracket`) - knockout bracket of the chosen event (4/8/16 teams), both halves meet at the final, winners' path in yellow. Drawn by `public/bracket.js`. The old `bracket.html` link sends you here.
 - `admin.html` - manage tabs (Events, Teams, Players, Matches, Users). Players: move a player to another team. Matches: **Result** opens a form to enter every map and the player stats
 
 ## 4. Routes
 | Method | Route | Who |
 |---|---|---|
-| POST | /auth/register, /auth/login, /auth/logout · GET /auth/me | anyone |
+| POST | /auth/register, /auth/login, /auth/logout · GET /auth/me · PATCH /auth/profile | profile update requires login |
 | GET | /events, /events/:id, /events/:id/teams, /events/:id/standings, /events/:id/bracket, /events/:id/leaderboard | anyone |
 | POST / PATCH / DELETE | /events, /events/:id, /events/:id/stages (+ /:stageId), /events/:id/teams | admin, developer |
 | GET | /teams, /teams/:id (+ former players, matches, events), /players, /players/:id, /players/compare?a=&b=, /matches?event_id=, /matches/:id | anyone |

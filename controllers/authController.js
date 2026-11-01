@@ -2,6 +2,7 @@
 const pool = require('../db');
 const { hashPassword, verifyPassword } = require('../utils/passwords');
 const { fail, isDuplicate } = require('../utils/http');
+const { requireLogin } = require('../middleware/auth');
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,30}$/;
 
@@ -20,8 +21,8 @@ exports.register = async (req, res) => {
 
   try {
     const [r] = await pool.execute(
-      "INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'user')",
-      [username, hashPassword(password)]);
+      "INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, ?, 'user')",
+      [username, username, hashPassword(password)]);
     res.status(201).json({ ok: true, id: r.insertId, username });
   } catch (err) {
     if (isDuplicate(err)) return res.status(409).json({ error: 'That username is already taken.' });
@@ -39,7 +40,7 @@ exports.login = async (req, res) => {
 
   try {
     const [rows] = await pool.execute(
-      'SELECT id, username, password_hash, role FROM users WHERE username = ?',
+      'SELECT id, username, display_name, profile_picture_url, password_hash, role FROM users WHERE username = ?',
       [username]);
 
     // same message for wrong username and wrong password
@@ -51,7 +52,7 @@ exports.login = async (req, res) => {
     // new session id at login, then remember the user (never the hash)
     req.session.regenerate((err) => {
       if (err) return fail(res, err);
-      req.session.user = { id: u.id, username: u.username, role: u.role };
+      req.session.user = { id: u.id, username: u.username, display_name: u.display_name, profile_picture_url: u.profile_picture_url, role: u.role };
       res.json({ ok: true, user: req.session.user });
     });
   } catch (err) {
@@ -71,3 +72,28 @@ exports.logout = (req, res) => {
 exports.me = (req, res) => {
   res.json({ user: req.session.user || null });
 };
+
+// PATCH /auth/profile { display_name, profile_picture_url } - update the signed-in user's profile
+exports.updateProfile = [requireLogin, async (req, res) => {
+  const displayName = String(req.body.display_name || '').trim();
+  const picture = String(req.body.profile_picture_url || '').trim();
+  if (!displayName || displayName.length > 60) {
+    return res.status(400).json({ error: 'Name must be between 1 and 60 characters.' });
+  }
+  if (picture.length > 2048) return res.status(400).json({ error: 'Profile picture URL is too long.' });
+  if (picture) {
+    try {
+      const parsed = new URL(picture);
+      if (parsed.protocol !== 'https:') throw new Error('invalid protocol');
+    } catch (_) {
+      return res.status(400).json({ error: 'Profile picture must be a valid HTTPS URL.' });
+    }
+  }
+  try {
+    await pool.execute('UPDATE users SET display_name = ?, profile_picture_url = ? WHERE id = ?',
+      [displayName, picture || null, req.session.user.id]);
+    req.session.user.display_name = displayName;
+    req.session.user.profile_picture_url = picture || null;
+    res.json({ ok: true, user: req.session.user });
+  } catch (err) { fail(res, err); }
+}];

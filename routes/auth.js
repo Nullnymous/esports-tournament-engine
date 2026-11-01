@@ -10,5 +10,6 @@ router.post('/register', ctrl.register);
 router.post('/login', ctrl.login);
 router.post('/logout', ctrl.logout);
 router.get('/me', ctrl.me);
+router.patch('/profile', ctrl.updateProfile);
 
 module.exports = router;

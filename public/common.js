@@ -61,8 +61,9 @@ async function setupLogin(onChange) {
   }
 
   if (currentUser) {
-    who.innerHTML = `<span class="who-name">${esc(currentUser.username)}</span>
+    who.innerHTML = `${currentUser.profile_picture_url ? `<img class="who-avatar" src="${esc(currentUser.profile_picture_url)}" alt="">` : ''}<span class="who-name">${esc(currentUser.display_name || currentUser.username)}</span>
       <span class="role">${esc(currentUser.role)}</span>
+      <a class="small light settings-link" href="settings.html">Settings</a>
       <button class="small light" id="logoutBtn">Log out</button>`;
     document.getElementById('logoutBtn').onclick = async () => {
       await api('POST', '/auth/logout');

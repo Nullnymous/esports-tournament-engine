@@ -166,6 +166,8 @@ CREATE TABLE player_game_stats (
 CREATE TABLE users (
   id            INT          NOT NULL AUTO_INCREMENT,
   username      VARCHAR(100) NOT NULL,
+  display_name  VARCHAR(60)  NOT NULL DEFAULT '',
+  profile_picture_url VARCHAR(2048) NULL,
   password_hash VARCHAR(255) NOT NULL,
   role          ENUM('developer','admin','user') NOT NULL DEFAULT 'user',
   created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
