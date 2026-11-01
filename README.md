@@ -5,7 +5,7 @@ Run in this order:
 1. `sql/01_schema_and_data.sql` - fresh `matchpoint` database, 10 tables, sample data (8 teams)
 2. `sql/02_routines.sql` - winner triggers, `event_standings` + `advance_winner` procedures, sample maps/stats, playoff bracket
 3. `sql/03_accounts.sql` - `matchpoint_app` MySQL account (least privilege) + demo logins
-4. `sql/04_more_data.sql` - more sample data: 5 players per team, 12 teams, full group stage, Rangsit Winter Clash schedule, a finished event (SIIT Freshy Cup)
+4. `sql/04_more_data.sql` - small top-up: 3 players for the 4 teams that had none, maps + stats for the playoff matches already played
 
 Running 01 again resets everything, so run 02, 03 and 04 again after it.
 
@@ -65,7 +65,7 @@ sql/                 01-04 scripts
 | 2 | CRUD (7) | Log in as admin. Teams tab: add "Thammasat Titans" -> edit name -> delete | each change shows in Workbench `SELECT * FROM teams` |
 | 2 | CRUD validation | Add a team with an empty name / add an event with end date before start | red error message, nothing saved |
 | 2 | CRUD + FK | Delete "Bangkok Tigers" | 409 "still used by matches..." (FK protects data) |
-| 3 | UI (3) | Move between Tournaments, Players and Manage. Switch events with the event picker, then the Overview / Matches / Bracket tabs (the event stays the same). Show rosters on SIIT Freshy Cup = the August rosters. Use the Stage / Status filters | smooth, 3 pages |
+| 3 | UI (3) | Move between Tournaments, Players and Manage. Switch events with the event picker, then the Overview / Matches / Bracket tabs (the event stays the same). Use the Stage / Status filters | smooth, 3 pages |
 | 4 | Roles (4) | Log in (button top right) as **fan**: no Manage link, Manage page says read only. Try `POST /teams` in Postman | 403 |
 | 4 | Roles | Log in as **admin**: no Users tab. **dev**: Users tab, change fan -> admin | only developer sees users |
 | 5 | Security (4) | Show `?` placeholders in a controller, credentials in `.env`, `03_accounts.sql` grants. Type `' OR 1=1 --` as a username | login fails normally, no SQL error shown |
