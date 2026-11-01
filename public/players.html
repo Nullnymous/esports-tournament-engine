@@ -52,7 +52,6 @@
         <h2>Compare</h2>
         <form class="inline" id="compareForm">
           <label class="field">Compare with <select id="compareWith"></select></label>
-          <button type="submit">Compare</button>
         </form>
         <div id="compareOut"></div>
       </section>
@@ -108,12 +107,18 @@
           <span>${esc(r.role || 'Player')}, ${esc(shortDate(r.joined_at))} to ${r.left_at ? esc(shortDate(r.left_at)) : 'now'}</span></div></li>`).join('')
         || '<li class="empty">No team history.</li>';
 
-      $('compareWith').innerHTML = players.filter((p) => p.id !== id)
+      $('compareWith').innerHTML = '<option value="">Choose a player</option>' + players.filter((p) => p.id !== id)
         .map((p) => `<option value="${p.id}" data-sub="${esc(p.team || 'Free agent')}">${esc(p.handle)}</option>`).join('');
       // same dark dropdown as the event picker (the browser's own menu cannot be styled), but input-sized
       eventPicker($('compareWith'));
       $('compareWith').nextElementSibling.classList.add('compact');
-      $('compareForm').onsubmit = (e) => { e.preventDefault(); drawCompare(id, Number($('compareWith').value)).catch((err) => showMsg(err.message, false)); };
+      // compare as soon as a player is picked, no button needed
+      $('compareForm').onsubmit = (e) => e.preventDefault();
+      $('compareWith').onchange = () => {
+        const other = Number($('compareWith').value);
+        if (!other) { $('compareOut').innerHTML = ''; return; }
+        drawCompare(id, other).catch((err) => showMsg(err.message, false));
+      };
     }
 
     // side-by-side bars; the better value of each row is in bold
