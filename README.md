@@ -2,11 +2,12 @@
 
 ## 1. Set up the database (MySQL Workbench, root)
 Run in this order:
-1. `sql/01_schema.sql` - fresh `matchpoint` database with its 10 tables (no data)
+1. `sql/01_schema.sql` - fresh `matchpoint` database with its tables (no data)
 2. `sql/02_routines.sql` - the winner triggers, `event_standings` + `advance_winner` procedures
 3. `sql/03_accounts.sql` - `matchpoint_app` MySQL account (least privilege)
 4. `sql/04_sample_data.sql` - sample data (2 events, 8 teams, 24 players, 10 matches) + demo logins
 5. `sql/05_user_profiles.sql` - only for a database made before profile settings existed: adds `users.display_name` and `users.profile_picture_url`. Skip it after a fresh 01 (01 already has both columns)
+6. `sql/06_match_comments.sql` - adds comments to completed match history for existing databases (fresh 01 already includes the table)
 
 Running 01 again resets everything, so run 02, 03 and 04 again after it.
 
@@ -26,6 +27,7 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 ## 3. Pages
 - `index.html` - Tournaments: pick an event, then 3 tabs (kept in the URL, e.g. `?event=1&tab=matches`)
   - Overview: scoreboard of the latest match, latest results, up next, standings + wins chart, top players, participating teams (like vlr.gg: name, big logo, seed; hover a card (tap on a phone), or **Show rosters** for all, to see the players each team had on the event's start date, from `roster_membership.joined_at` / `left_at`)
+  - Match details: read and post comments below the maps and player stats for each completed match (posting requires login)
   - Matches: every match (filter by stage / status, grouped by day), click a match for maps + player stats
   - Bracket: see below
 - `teams.html` - all teams with search; `teams.html?id=N` = team page (current players, former players from `roster_membership.left_at`, latest results, up next, events it played). Team names on the other pages link here
@@ -39,6 +41,7 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 |---|---|---|
 | POST | /auth/register, /auth/login, /auth/logout · GET /auth/me · PATCH /auth/profile | profile update requires login |
 | GET | /events, /events/:id, /events/:id/teams, /events/:id/standings, /events/:id/bracket, /events/:id/leaderboard | anyone |
+| GET | /matches/:id/comments · POST /matches/:id/comments | read public; posting requires login |
 | POST / PATCH / DELETE | /events, /events/:id, /events/:id/stages (+ /:stageId), /events/:id/teams | admin, developer |
 | GET | /teams, /teams/:id (+ former players, matches, events), /players, /players/:id, /players/compare?a=&b=, /matches?event_id=, /matches/:id | anyone |
 | POST / PATCH / DELETE | /teams, /players, /matches (+ /:id) | admin, developer |

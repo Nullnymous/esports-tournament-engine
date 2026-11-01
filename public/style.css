@@ -198,6 +198,27 @@ td.empty, p.empty { color: var(--muted); font-size: 15px; padding: 14px 10px; ma
 .m-score i { font-style: normal; color: var(--muted); font-size: .7em; align-self: center; }
 .m-info { display: flex; flex-direction: column; align-items: flex-end; font-size: 13px; color: var(--muted); text-align: right; }
 .m-info span:first-child { color: var(--text); }
+.youtube-comments { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 20px; }
+.comments-heading { display: flex; align-items: baseline; gap: 10px; margin-bottom: 20px; }
+.comments-heading h3 { color: var(--text); font-size: 20px; margin: 0; }
+.comments-heading span { color: var(--muted); font-size: 14px; }
+.comment-compose { margin-bottom: 22px; }
+.comment-form { display: flex; align-items: flex-start; gap: 12px; }
+.comment-avatar { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 50%; background: #354B5E; color: var(--text); font-weight: 600; font-size: 15px; }
+.comment-input-wrap { display: block; min-width: 0; flex: 1; }
+.comment-form textarea { display: block; width: 100%; min-height: 38px; resize: vertical; background: transparent; color: var(--text); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 0; font: inherit; }
+.comment-form textarea:focus { border-bottom: 2px solid var(--text); outline: none; }
+.comment-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
+.comment-list { display: flex; flex-direction: column; gap: 22px; }
+.match-comment { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.comment-content { min-width: 0; flex: 1; }
+.comment-author { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.comment-author b { font-size: 14px; }
+.comment-author span { color: var(--muted); font-size: 12px; }
+.comment-delete { background: transparent; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: 12px; min-height: 0; padding: 0 4px; }
+.comment-delete:hover { background: transparent; color: #FF8F92; text-decoration: underline; }
+.match-comment p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; font-size: 14px; }
+.comment-empty, .comment-login { color: var(--muted); font-size: 14px; margin: 0; }
 
 /* map results in the match detail */
 .maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 20px; }

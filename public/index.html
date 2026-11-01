@@ -51,6 +51,11 @@
           <thead><tr><th>Map</th><th>Player</th><th>Team</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">Assists</th><th class="num">ADR</th><th class="num">Rating</th></tr></thead>
           <tbody id="statRows"></tbody>
         </table></div>
+        <section class="youtube-comments" id="youtubeComments" aria-labelledby="commentsTitle">
+          <div class="comments-heading"><h3 id="commentsTitle">Comments</h3><span id="commentCount"></span></div>
+          <div class="comment-compose" id="commentCompose"></div>
+          <div class="comment-list" id="commentList" aria-live="polite"></div>
+        </section>
       </section>
     </div>
 
@@ -312,6 +317,55 @@
       });
     }
 
+    async function loadComments(matchId, canComment = true) {
+      const panel = document.getElementById('youtubeComments');
+      panel.dataset.matchId = matchId;
+      document.getElementById('commentCount').textContent = 'Loading…';
+      document.getElementById('commentList').innerHTML = '';
+      const compose = document.getElementById('commentCompose');
+      compose.innerHTML = currentUser && canComment
+        ? `<form class="comment-form" id="commentForm"><span class="comment-avatar">${esc((currentUser.display_name || currentUser.username).slice(0, 1).toUpperCase())}</span><label class="comment-input-wrap"><span class="visually-hidden">Write a comment</span><textarea name="body" maxlength="1000" rows="1" placeholder="Add a comment…" required></textarea><span class="comment-actions"><button class="small light" type="reset">Cancel</button><button class="small" type="submit">Comment</button></span></label></form>`
+        : !canComment ? '<p class="comment-login">Comments are available after the match is finished.</p>'
+          : '<p class="comment-login">Log in to add a comment.</p>';
+      try {
+        const comments = await api('GET', `/matches/${matchId}/comments`);
+        if (panel.dataset.matchId !== String(matchId)) return;
+        document.getElementById('commentCount').textContent = `${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}`;
+        document.getElementById('commentList').innerHTML = comments.length
+          ? comments.map((c) => `<article class="match-comment"><span class="comment-avatar">${esc(c.author.slice(0, 1).toUpperCase())}</span><div class="comment-content"><div class="comment-author"><b>${esc(c.author)}</b><span>${esc(new Date(c.created_at).toLocaleString())}</span>${currentUser && Number(c.user_id) === Number(currentUser.id) ? `<button class="comment-delete" type="button" data-comment-id="${c.id}" aria-label="Delete your comment">Delete</button>` : ''}</div><p>${esc(c.body)}</p></div></article>`).join('')
+          : '<p class="comment-empty">No comments yet. Start the conversation.</p>';
+        document.querySelectorAll('#commentList [data-comment-id]').forEach((button) => {
+          button.onclick = async () => {
+            button.disabled = true;
+            try {
+              await api('DELETE', `/matches/${matchId}/comments/${button.dataset.commentId}`);
+              await loadComments(matchId, canComment);
+            } catch (error) {
+              showMsg(error.message, false);
+              button.disabled = false;
+            }
+          };
+        });
+        const form = document.getElementById('commentForm');
+        if (form) form.onsubmit = async (event) => {
+          event.preventDefault();
+          const button = form.querySelector('[type="submit"]');
+          button.disabled = true;
+          try {
+            await api('POST', `/matches/${matchId}/comments`, { body: new FormData(form).get('body') });
+            form.reset();
+            await loadComments(matchId, canComment);
+          } catch (error) { showMsg(error.message, false); }
+          finally { button.disabled = false; }
+        };
+      } catch (error) {
+        if (panel.dataset.matchId === String(matchId)) {
+          document.getElementById('commentCount').textContent = 'Comments';
+          document.getElementById('commentList').innerHTML = '<p class="comment-empty">Comments could not be loaded.</p>';
+        }
+      }
+    }
+
     // Overview: the last few results and the next few matches only
     function drawShortLists() {
       const played = allMatches.filter((m) => m.status !== 'scheduled').reverse().slice(0, 4);
@@ -428,6 +482,7 @@
         || '<tr><td colspan="8" class="empty">No player stats recorded for this match yet.</td></tr>';
       const card = document.getElementById('detailCard');
       card.classList.remove('hidden');
+      await loadComments(m.id, m.status === 'finished');
       card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     }
 

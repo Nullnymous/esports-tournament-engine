@@ -106,6 +106,56 @@ exports.getOne = async (req, res) => {
   }
 };
 
+// GET /matches/:id/comments
+exports.listComments = async (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Match id must be a positive whole number.' });
+  try {
+    const [rows] = await pool.execute(
+      `SELECT c.id, c.body, c.created_at, u.id AS user_id,
+              COALESCE(NULLIF(u.display_name, ''), u.username) AS author
+         FROM match_comments c JOIN users u ON u.id = c.user_id
+        WHERE c.match_id = ? ORDER BY c.created_at DESC, c.id DESC`, [id]);
+    res.json(rows);
+  } catch (err) { fail(res, err); }
+};
+
+// POST /matches/:id/comments { body } - only the signed-in user may create a comment
+exports.addComment = async (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Match id must be a positive whole number.' });
+  const body = String(req.body.body || '').trim();
+  if (!body || body.length > 1000) {
+    return res.status(400).json({ error: 'Comment must be between 1 and 1000 characters.' });
+  }
+  try {
+    const [matches] = await pool.execute('SELECT id, status FROM matches WHERE id = ?', [id]);
+    if (!matches.length) return res.status(404).json({ error: 'Match not found.' });
+    if (matches[0].status !== 'finished') return res.status(400).json({ error: 'Comments are available after a match is finished.' });
+    const [result] = await pool.execute('INSERT INTO match_comments (match_id, user_id, body) VALUES (?, ?, ?)',
+      [id, req.session.user.id, body]);
+    res.status(201).json({ id: result.insertId, body, author: req.session.user.display_name || req.session.user.username, created_at: new Date() });
+  } catch (err) { fail(res, err); }
+};
+
+// DELETE /matches/:id/comments/:commentId - only the comment author may delete it
+exports.deleteComment = async (req, res) => {
+  const matchId = toId(req.params.id);
+  const commentId = toId(req.params.commentId);
+  if (!matchId || !commentId) return res.status(400).json({ error: 'Match and comment ids must be positive whole numbers.' });
+  try {
+    const [result] = await pool.execute(
+      'DELETE FROM match_comments WHERE id = ? AND match_id = ? AND user_id = ?',
+      [commentId, matchId, req.session.user.id]);
+    if (!result.affectedRows) {
+      const [rows] = await pool.execute('SELECT id FROM match_comments WHERE id = ? AND match_id = ?', [commentId, matchId]);
+      if (!rows.length) return res.status(404).json({ error: 'Comment not found.' });
+      return res.status(403).json({ error: 'You can only delete your own comments.' });
+    }
+    res.json({ ok: true, id: commentId });
+  } catch (err) { fail(res, err); }
+};
+
 // POST /matches  { stage_id, team1_id, team2_id, format?, scheduled_at? }
 exports.create = async (req, res) => {
   const problem = checkMatch(req.body, false);
