@@ -352,6 +352,15 @@ footer.credits a { color: var(--muted); }
 .opt-name { font-size: 16px; font-weight: 600; }
 .opt-sub { font-size: 13px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .picker-btn svg { transition: none; } }
+/* small version for forms (Compare with ...) */
+.picker.compact { margin-left: 0; }
+.picker.compact .picker-btn {
+  min-width: 260px; justify-content: space-between; padding: 9px 12px;
+  font-size: 15px; font-weight: 600; letter-spacing: 0;
+  background: var(--panel-2); border-color: var(--line);
+}
+.picker.compact .picker-list { min-width: 100%; max-height: 320px; overflow-y: auto; }
+.picker.compact .opt-name { font-size: 15px; }
 
 /* one-line event summary under the event name */
 .event-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; margin-top: 4px; color: var(--muted); font-size: 14px; }

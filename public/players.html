@@ -109,7 +109,10 @@
         || '<li class="empty">No team history.</li>';
 
       $('compareWith').innerHTML = players.filter((p) => p.id !== id)
-        .map((p) => `<option value="${p.id}">${esc(p.handle)} (${esc(p.team || 'free agent')})</option>`).join('');
+        .map((p) => `<option value="${p.id}" data-sub="${esc(p.team || 'Free agent')}">${esc(p.handle)}</option>`).join('');
+      // same dark dropdown as the event picker (the browser's own menu cannot be styled), but input-sized
+      eventPicker($('compareWith'));
+      $('compareWith').nextElementSibling.classList.add('compact');
       $('compareForm').onsubmit = (e) => { e.preventDefault(); drawCompare(id, Number($('compareWith').value)).catch((err) => showMsg(err.message, false)); };
     }
 
