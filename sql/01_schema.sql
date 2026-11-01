@@ -1,11 +1,21 @@
 -- =====================================================================
 -- MatchPoint - esports tournament tracker (CSS326 final project)
--- 01_schema_and_data.sql  (run FIRST in MySQL Workbench, as root)
--- Running it again resets everything -> run 02 and 03 again after it.
+-- 01_schema.sql : the tables (run FIRST in MySQL Workbench, as root)
+--
+-- Run all four files in order:
+--   01_schema.sql       tables              (deletes and rebuilds the database)
+--   02_routines.sql     triggers + procedures
+--   03_accounts.sql     MySQL account the web app uses
+--   04_sample_data.sql  sample data + demo logins
+-- Running 01 again resets everything, so run 02, 03 and 04 again after it.
 -- =====================================================================
 DROP DATABASE IF EXISTS matchpoint;
 CREATE DATABASE matchpoint;
 USE matchpoint;
+
+-- ---------------------------------------------------------------------
+-- Tournaments
+-- ---------------------------------------------------------------------
 
 -- events : a tournament, e.g. "SIIT Esports Cup 2026"
 CREATE TABLE events (
@@ -27,7 +37,12 @@ CREATE TABLE event_stages (
   CONSTRAINT fk_stage_event FOREIGN KEY (event_id) REFERENCES events (id)
 ) ENGINE = InnoDB;
 
--- logo_url : path of the team logo image, e.g. /logos/tigers.svg (NULL = show initials)
+
+-- ---------------------------------------------------------------------
+-- Teams and players
+-- ---------------------------------------------------------------------
+
+-- teams : logo_url = path of the team logo image, e.g. /logos/tigers.svg (NULL = show initials)
 CREATE TABLE teams (
   id       INT          NOT NULL AUTO_INCREMENT,
   name     VARCHAR(100) NOT NULL,
@@ -47,6 +62,7 @@ CREATE TABLE event_teams (
   CONSTRAINT fk_et_team  FOREIGN KEY (team_id)  REFERENCES teams (id)
 ) ENGINE = InnoDB;
 
+-- players : one row per person, handle = in-game name
 CREATE TABLE players (
   id        INT          NOT NULL AUTO_INCREMENT,
   real_name VARCHAR(100) NOT NULL,
@@ -67,6 +83,11 @@ CREATE TABLE roster_membership (
   CONSTRAINT fk_roster_player FOREIGN KEY (player_id) REFERENCES players (id),
   CONSTRAINT fk_roster_team   FOREIGN KEY (team_id)   REFERENCES teams (id)
 ) ENGINE = InnoDB;
+
+
+-- ---------------------------------------------------------------------
+-- Matches and results
+-- ---------------------------------------------------------------------
 
 -- matches : winner_team_id is filled by a trigger (see 02_routines.sql)
 --   team1_id / team2_id can be NULL in a bracket = "TBD", waiting for the winner of an earlier match
@@ -113,6 +134,7 @@ CREATE TABLE match_games (
   CONSTRAINT fk_game_winner FOREIGN KEY (winner_team_id) REFERENCES teams (id)
 ) ENGINE = InnoDB;
 
+-- player_game_stats : one row per player per map
 CREATE TABLE player_game_stats (
   id                  INT          NOT NULL AUTO_INCREMENT,
   game_id             INT          NOT NULL,
@@ -132,6 +154,11 @@ CREATE TABLE player_game_stats (
   CONSTRAINT fk_stats_team   FOREIGN KEY (team_id)   REFERENCES teams (id)
 ) ENGINE = InnoDB;
 
+
+-- ---------------------------------------------------------------------
+-- Web app logins
+-- ---------------------------------------------------------------------
+
 -- users : people who log in to the web app (NOT MySQL accounts)
 --   developer = manages user accounts + everything an admin can do
 --   admin     = manages events, teams, players, matches
@@ -146,53 +173,10 @@ CREATE TABLE users (
   UNIQUE KEY uq_users_username (username)
 ) ENGINE = InnoDB;
 
+
+-- ---------------------------------------------------------------------
+-- Indexes
+-- ---------------------------------------------------------------------
+
 -- we filter matches by stage a lot
 CREATE INDEX idx_matches_stage ON matches (stage_id);
-
--- ---------------------------------------------------------------------
--- Sample data
--- ---------------------------------------------------------------------
-INSERT INTO events (id, name, start_date, end_date) VALUES
- (1, 'SIIT Esports Cup 2026', '2026-11-01', '2026-11-30'),
- (2, 'Rangsit Winter Clash',  '2026-12-10', NULL);
-
-INSERT INTO event_stages (id, event_id, name, format) VALUES
- (1, 1, 'Group Stage', 'Round Robin'),
- (2, 1, 'Playoffs',    'Single Elim'),
- (3, 2, 'Group Stage', 'Round Robin');
-
--- logos: icons from game-icons.net (CC BY 3.0), see public/logos/CREDITS.txt
-INSERT INTO teams (id, name, logo_url) VALUES
- (1, 'Bangkok Tigers',     '/logos/tigers.svg'),
- (2, 'Siam Phoenix',       '/logos/phoenix.svg'),
- (3, 'Chao Phraya Wolves', '/logos/wolves.svg'),
- (4, 'Rangsit Rockets',    '/logos/rockets.svg'),
- (5, 'Bangkadi Blaze',     '/logos/blaze.svg'),
- (6, 'Pathum Panthers',    '/logos/panthers.svg'),
- (7, 'Ayutthaya Archers',  '/logos/archers.svg'),
- (8, 'Nonthaburi Owls',    '/logos/owls.svg');
-
-INSERT INTO event_teams (event_id, team_id, seed, status) VALUES
- (1, 1, '1', 'active'), (1, 2, '2', 'active'), (1, 3, '3', 'active'), (1, 4, '4', 'active'),
- (1, 5, '5', 'active'), (1, 6, '6', 'active'), (1, 7, '7', 'active'), (1, 8, '8', 'active'),
- (2, 1, NULL, 'active'), (2, 3, NULL, 'active');
-
-INSERT INTO players (id, real_name, handle) VALUES
- (1, 'Krit Somboon', 'krit'),      (2, 'Nattapon Jaidee', 'natt'),   (3, 'Pim Suksai', 'pimz'),
- (4, 'Arthit Wong', 'arty'),       (5, 'Beam Thongdee', 'beam'),     (6, 'Fah Charoen', 'skyfah'),
- (7, 'Ton Rattana', 'tonn'),       (8, 'Mew Kasem', 'mewmew'),       (9, 'Bank Srisuk', 'bankk'),
- (10,'Ice Prasert', 'icee'),       (11,'Gun Chaiyo', 'gunner'),      (12,'Ploy Nimit', 'ployx');
-
-INSERT INTO roster_membership (player_id, team_id, role, joined_at, left_at) VALUES
- (1, 1, 'IGL',    '2026-01-10', NULL), (2, 1, 'Entry',  '2026-01-10', NULL), (3, 1, 'Sniper', '2026-03-01', NULL),
- (4, 2, 'IGL',    '2026-02-01', NULL), (5, 2, 'Entry',  '2026-02-01', NULL), (6, 2, 'Sniper', '2026-02-01', NULL),
- (7, 3, 'IGL',    '2026-01-20', NULL), (8, 3, 'Entry',  '2026-01-20', NULL), (9, 3, 'Support','2026-05-05', NULL),
- (10,4, 'IGL',    '2026-04-01', NULL), (11,4, 'Entry',  '2026-04-01', NULL), (12,4, 'Sniper', '2026-04-01', NULL),
- (12,3, 'Sniper', '2025-06-01', '2026-03-31');   -- Ploy used to play for Wolves
-
--- winner_team_id is left out on purpose: the trigger fills it in
-INSERT INTO matches (id, stage_id, team1_id, team2_id, format, team1_score, team2_score, status, scheduled_at) VALUES
- (1, 1, 1, 2, 'BO3', 2, 1, 'finished',  '2026-11-01 18:00:00'),
- (2, 1, 3, 4, 'BO3', 0, 2, 'finished',  '2026-11-01 20:00:00'),
- (3, 1, 1, 3, 'BO3', 0, 0, 'scheduled', '2026-11-08 18:00:00'),
- (4, 1, 2, 4, 'BO3', 0, 0, 'scheduled', '2026-11-08 20:00:00');

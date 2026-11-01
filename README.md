@@ -2,10 +2,10 @@
 
 ## 1. Set up the database (MySQL Workbench, root)
 Run in this order:
-1. `sql/01_schema_and_data.sql` - fresh `matchpoint` database, 10 tables, sample data (8 teams)
-2. `sql/02_routines.sql` - winner triggers, `event_standings` + `advance_winner` procedures, sample maps/stats, playoff bracket
-3. `sql/03_accounts.sql` - `matchpoint_app` MySQL account (least privilege) + demo logins
-4. `sql/04_more_data.sql` - small top-up: 3 players for the 4 teams that had none, maps + stats for the playoff matches already played
+1. `sql/01_schema.sql` - fresh `matchpoint` database with its 10 tables (no data)
+2. `sql/02_routines.sql` - the winner triggers, `event_standings` + `advance_winner` procedures
+3. `sql/03_accounts.sql` - `matchpoint_app` MySQL account (least privilege)
+4. `sql/04_sample_data.sql` - sample data (2 events, 8 teams, 24 players, 10 matches) + demo logins
 
 Running 01 again resets everything, so run 02, 03 and 04 again after it.
 
@@ -54,7 +54,7 @@ routes/*.js          URL -> middleware -> controller
 controllers/*.js     SQL, always with ? placeholders
 public/              index.html (Overview / Matches / Bracket tabs), bracket.js, teams.html, players.html, admin.html, common.js, style.css
 public/logos/        team logos (game-icons.net, CC BY 3.0 - see CREDITS.txt)
-sql/                 01-04 scripts
+sql/                 01 tables · 02 triggers + procedures · 03 MySQL account · 04 sample data
 ```
 
 ## 6. Demo test cases (follow the rubric order)
@@ -95,7 +95,7 @@ Everyone must be able to explain their part. Suggested split, following the prop
 
 | Member | Owns | Be ready to explain |
 |---|---|---|
-| Yanawut (DB design + prototype features) | `sql/01-03`, ERD, `public/players.html`, result form in `public/admin.html`, `saveResult` / `transfer` / `compare` / `leaderboard` | tables + PK/FK, CHECK constraints, the two triggers, `event_standings`, `advance_winner`, least-privilege account; player profile + compare, top players, entering maps and stats in one transaction, player transfer (these features come from the prototype Yanawut built) |
+| Yanawut (DB design + prototype features) | `sql/01-04`, ERD, `public/players.html`, result form in `public/admin.html`, `saveResult` / `transfer` / `compare` / `leaderboard` | tables + PK/FK, CHECK constraints, the two triggers, `event_standings`, `advance_winner`, least-privilege account; player profile + compare, top players, entering maps and stats in one transaction, player transfer (these features come from the prototype Yanawut built) |
 | Nuttapong (backend) | `routes/`, `controllers/`, `utils/http.js` | a request from route to SQL, `?` placeholders, validation, FK errors -> 409, transactions in player create/delete and match save |
 | Hebi (frontend) | `public/` | `api()` helper, how pages call the API, filters, bracket drawing, login dialog |
 | John (PM) | `server.js`, `db.js`, `middleware/auth.js`, `utils/passwords.js` | sessions, 3 roles, password hashing, `.env`, the overall flow; runs the demo script above |
