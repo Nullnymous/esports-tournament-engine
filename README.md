@@ -8,6 +8,7 @@ Run in this order:
 4. `sql/04_sample_data.sql` - sample data (2 events, 8 teams, 24 players, 10 matches) + demo logins
 5. `sql/05_user_profiles.sql` - only for a database made before profile settings existed: adds `users.display_name` and `users.profile_picture_url`. Skip it after a fresh 01 (01 already has both columns)
 6. `sql/06_match_comments.sql` - adds comments to completed match history for existing databases (fresh 01 already includes the table)
+7. `sql/07_tournament_change_requests.sql` - only for an existing database: adds `events.organizer_id` + the change request table and gives old events to `admin` (fresh 01 + 04 already do this)
 
 Running 01 again resets everything, so run 02, 03 and 04 again after it.
 
@@ -20,8 +21,8 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 
 | Username | Password | Role | Can do |
 |---|---|---|---|
-| dev | dev12345 | developer | everything + manage users / roles |
-| admin | admin1234 | admin | add / edit / delete events, teams, players, matches |
+| dev | dev12345 | developer | view tournament details, manage users / roles, submit tournament change requests |
+| admin | admin1234 | admin | manage tournaments they organize, teams, players, matches |
 | fan | fan12345 | user | read only |
 
 ## 3. Pages
@@ -33,20 +34,26 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 - `teams.html` - all teams with search; `teams.html?id=N` = team page (current players, former players from `roster_membership.left_at`, latest results, up next, events it played). Team names on the other pages link here
 - `players.html` - all players with search; `players.html?id=N` = profile (rating, ACS, ADR, K/D, team history, recent maps) + compare with another player
 - `settings.html` - signed-in users can edit their display name and profile picture URL
-- Bracket tab (on `index.html`, `index.html?event=N&tab=bracket`) - knockout bracket of the chosen event (4/8/16 teams), both halves meet at the final, winners' path in yellow. Drawn by `public/bracket.js`. The old `bracket.html` link sends you here.
-- `admin.html` - manage tabs (Events, Teams, Players, Matches, Users). Players: move a player to another team. Matches: **Result** opens a form to enter every map and the player stats
+- Overview stage tabs show the current/latest group standings or knockout bracket for the chosen event. Knockout brackets (4/8/16 teams), both halves meet at the final, winners' path in yellow. Drawn by `public/bracket.js`.
+- `admin.html` - admins manage their own tournaments and respond to developer change requests; developers can view tournament details read-only, submit requests, assign organizers to legacy unassigned tournaments, and manage users. Players: move a player to another team. Matches: **Result** opens a form to enter every map and player stats.
 
 ## 4. Routes
 | Method | Route | Who |
 |---|---|---|
 | POST | /auth/register, /auth/login, /auth/logout · GET /auth/me · PATCH /auth/profile | profile update requires login |
-| GET | /events, /events/:id, /events/:id/teams, /events/:id/standings, /events/:id/bracket, /events/:id/leaderboard | anyone |
+| GET | /events, /events/:id, /events/:id/teams, /events/:id/standings, /events/:id/bracket, /events/:id/leaderboard, /events/:id/player-stats | anyone |
+| GET | /events/manage | admin and developer |
 | GET | /matches/:id/comments · POST /matches/:id/comments | read public; posting requires login |
-| POST / PATCH / DELETE | /events, /events/:id, /events/:id/stages (+ /:stageId), /events/:id/teams | admin, developer |
+| POST / PATCH / DELETE | /events, /events/:id, /events/:id/stages (+ /:stageId), /events/:id/teams | organizer admin |
+| POST /events/:id/requests, GET /requests | developer submits and views own requests; organizer admin views incoming requests |
+| PATCH /requests/:id | owning admin responds to a pending request |
+| PATCH /events/:id/organizer, GET /events/organizers | developer; assign an organizer only to an unassigned event |
 | GET | /teams, /teams/:id (+ former players, matches, events), /players, /players/:id, /players/compare?a=&b=, /matches?event_id=, /matches/:id | anyone |
-| POST / PATCH / DELETE | /teams, /players, /matches (+ /:id) | admin, developer |
-| POST | /matches/:id/result (maps + stats), /players/:id/transfer | admin, developer |
+| POST / PATCH / DELETE | /teams, /players | admin |
+| POST / PATCH / DELETE | /matches (+ /:id), /matches/:id/result (maps + stats) | owning admin |
 | GET / PATCH / DELETE | /users, /users/:id/role, /users/:id | developer |
+
+Existing databases must run `sql/07_tournament_change_requests.sql` once using a MySQL account with schema-change privileges. Events without an organizer can then be assigned by a developer from Manage → Change requests.
 
 ## 5. Project structure
 ```
