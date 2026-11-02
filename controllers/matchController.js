@@ -206,6 +206,16 @@ exports.create = async (req, res) => {
   if (problem) return res.status(400).json({ error: problem });
   if (!await requireStageOrganizer(toId(req.body.stage_id), req.session.user.id, res)) return;
   try {
+    const [participants] = await pool.execute(
+      `SELECT COUNT(DISTINCT et.team_id) AS team_count
+         FROM event_stages s
+         JOIN event_teams et ON et.event_id = s.event_id
+        WHERE s.id = ? AND et.team_id IN (?, ?)`,
+      [toId(req.body.stage_id), toId(req.body.team1_id), toId(req.body.team2_id)]);
+    if (Number(participants[0].team_count) !== 2) {
+      return res.status(400).json({ error: 'Both teams must have joined this event before a match can be created.' });
+    }
+
     const [r] = await pool.execute(
       `INSERT INTO matches (stage_id, team1_id, team2_id, format, status, scheduled_at, bracket_round, bracket_slot)
        VALUES (?, ?, ?, ?, 'scheduled', ?, ?, ?)`,
