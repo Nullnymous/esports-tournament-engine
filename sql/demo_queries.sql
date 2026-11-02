@@ -21,15 +21,15 @@ SELECT id, event_id, requester_id, message, status, response FROM tournament_cha
 -- TC12 passwords are stored hashed (scrypt), never as plain text
 SELECT username, password_hash FROM users;
 
--- TC13 trigger: winner_team_id is filled in by the trigger, not by Node
+-- Rangsit Winter Clash matches (organizer: admin2, so admin gets 403 here)
 SELECT id, team1_id, team2_id, team1_score, team2_score, status, winner_team_id FROM matches WHERE stage_id = 1;
 
--- TC14 procedure: bracket after advance_winner
+-- TC13 + TC14: match 10 winner_team_id set by the trigger, match 12 team2_id filled by advance_winner
 SELECT id, bracket_round, bracket_slot, team1_id, team2_id, team1_score, team2_score, status, winner_team_id
   FROM matches WHERE stage_id = 2 ORDER BY bracket_round, bracket_slot;
 
--- TC14 procedure: Rangsit Winter Clash standings
-CALL event_standings(2);
+-- TC14 procedure: SIIT Esports Cup standings
+CALL event_standings(1);
 
 -- show the trigger and procedures exist
 SHOW TRIGGERS;

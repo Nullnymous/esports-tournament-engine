@@ -20,7 +20,8 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 | Username | Password | Role | Can do |
 |---|---|---|---|
 | dev | dev12345 | developer | view tournament details, manage users / roles, submit tournament change requests |
-| admin | admin1234 | admin | manage tournaments they organize, teams, players, matches |
+| admin | admin1234 | admin | manage tournaments they organize (SIIT Esports Cup 2026), teams, players, matches |
+| admin2 | admin1234 | admin | organizer of Rangsit Winter Clash - shows that one admin cannot change another admin's tournament |
 | fan | fan12345 | user | read only |
 
 ## 3. Pages
@@ -84,12 +85,12 @@ If something breaks: say so, go to the next test case. If the data is messy, run
 | TC06 | 3:50 | CRUD Delete | admin | Delete "TU Titans". Then try deleting "Bangkok Tigers" | first is gone from UI + MySQL · second 409 "still used by matches" (FK protects data) | ☐ |
 | TC07 | 4:30 | CRUD validation | admin | Add a team with an empty name | red error message, no row added | ☐ |
 | TC08 | 5:00 | Access control | fan | No Manage link. Browser console (snippet A below) sends `POST /teams` with the fan's session | button hidden · server returns 403 `You are not allowed to do that.` Show `requireRole` in `middleware/auth.js` | ☐ |
-| TC09 | 5:45 | Access control | dev / admin | dev: Manage > Users, change fan -> admin and back. Try to edit a tournament with snippet B (403), send a change request instead. admin: no Users tab, sees the request under Change requests and answers it | only dev manages users · only the organizer admin changes a tournament | ☐ |
+| TC09 | 5:45 | Access control | dev / admin | dev: Manage > Users, change fan -> admin and back. Try to edit a tournament with snippet B (403), send a change request instead. admin: no Users tab, sees the request under Change requests and answers it. Optional: admin tries to save a Rangsit Winter Clash match -> 403 "Only this tournament organizer..." (it belongs to admin2) | only dev manages users · only the organizer admin changes a tournament | ☐ |
 | TC10 | 6:45 | Security | — | Type `' OR '1'='1` as username and password | "Username or password is incorrect.", no SQL error | ☐ |
 | TC11 | 7:15 | Security | — | `?` placeholders in `teamController.js`, `.env` in `.gitignore`, `03_accounts.sql` grants (no DROP/ALTER) | no credentials or string-built SQL in code | ☐ |
 | TC12 | 7:45 | Security | admin | Add a team called "Bangkok Tigers" (duplicate). Show `fail()` in `utils/http.js`. Optional: `SELECT username, password_hash FROM users` | short message, no MySQL error text · detail only in the server log · passwords are scrypt hashes | ☐ |
-| TC13 | 8:15 | Trigger | admin | Manage > Matches: Bangkok Tigers vs Chao Phraya Wolves (Rangsit Winter Clash) -> 2 : 0, finished, Save. Re-run the matches SELECT. Then try 1 : 1 finished | `winner_team_id` filled by `trg_matches_winner_update` · draw refused by SIGNAL | ☐ |
-| TC14 | 8:50 | Stored procedure | admin | Manage > Matches: Wolves vs Panthers -> 1 : 2, finished, Save. Tournaments > SIIT Esports Cup > Overview. Then `CALL event_standings(2);` (Rangsit Winter Clash table after TC13) | Panthers move to the semi-final by themselves (`advance_winner`, same transaction as the save) · standings come from the procedure | ☐ |
+| TC13 | 8:15 | Trigger | admin | Manage > Matches: Chao Phraya Wolves vs Pathum Panthers (SIIT Cup, round 1 slot 4). First 1 : 1 finished > Save, then 1 : 2 finished > Save. Re-run the bracket SELECT | draw refused by SIGNAL · Winner column fills in by itself (`trg_matches_winner_update`), match 10 `winner_team_id` = 6 | ☐ |
+| TC14 | 8:50 | Stored procedure | admin | Same save as TC13. Tournaments > SIIT Esports Cup > Overview, then the bracket SELECT again and `CALL event_standings(1);` | Panthers appear in the semi-final by themselves (match 12 `team2_id` = 6, `advance_winner` in the same transaction as the save) · standings come from the procedure | ☐ |
 | — | 9:30 | Wrap-up | — | "We ran 14 test cases covering all 7 criteria; all passed." | | |
 
 **Browser console snippets** (Chrome: Cmd + Option + J, type `allow pasting` once per window, then paste):
