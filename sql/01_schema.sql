@@ -2,12 +2,13 @@
 -- MatchPoint - esports tournament tracker (CSS326 final project)
 -- 01_schema.sql : the tables (run FIRST in MySQL Workbench, as root)
 --
--- Run all four files in order:
+-- Run these files in order for a fresh database:
 --   01_schema.sql       tables              (deletes and rebuilds the database)
 --   02_routines.sql     triggers + procedures
 --   03_accounts.sql     MySQL account the web app uses
 --   04_sample_data.sql  sample data + demo logins
 -- Running 01 again resets everything, so run 02, 03 and 04 again after it.
+-- Existing databases should apply 07_tournament_change_requests.sql once.
 -- =====================================================================
 DROP DATABASE IF EXISTS matchpoint;
 CREATE DATABASE matchpoint;
@@ -160,8 +161,8 @@ CREATE TABLE player_game_stats (
 -- ---------------------------------------------------------------------
 
 -- users : people who log in to the web app (NOT MySQL accounts)
---   developer = manages user accounts + everything an admin can do
---   admin     = manages events, teams, players, matches
+--   developer = manages user accounts + requests tournament changes
+--   admin     = manages organized events, teams, players, matches
 --   user      = read only
 CREATE TABLE users (
   id            INT          NOT NULL AUTO_INCREMENT,
@@ -173,6 +174,26 @@ CREATE TABLE users (
   created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_users_username (username)
+) ENGINE = InnoDB;
+
+-- Existing/demo events can be assigned to an admin organizer.
+ALTER TABLE events
+  ADD COLUMN organizer_id INT DEFAULT NULL,
+  ADD CONSTRAINT fk_event_organizer FOREIGN KEY (organizer_id) REFERENCES users (id);
+
+CREATE TABLE tournament_change_requests (
+  id            INT          NOT NULL AUTO_INCREMENT,
+  event_id      INT          NOT NULL,
+  requester_id  INT          NOT NULL,
+  message       VARCHAR(2000) NOT NULL,
+  status        ENUM('pending','reviewed','declined') NOT NULL DEFAULT 'pending',
+  response      VARCHAR(2000) DEFAULT NULL,
+  created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  responded_at  TIMESTAMP    NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY idx_change_requests_event_status (event_id, status, created_at),
+  CONSTRAINT fk_change_request_event FOREIGN KEY (event_id) REFERENCES events (id) ON DELETE CASCADE,
+  CONSTRAINT fk_change_request_requester FOREIGN KEY (requester_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
 -- match_comments : signed-in users can discuss completed matches

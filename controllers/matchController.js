@@ -43,11 +43,55 @@ function dbProblem(err) {
   return null;
 }
 
+async function requireStageOrganizer(stageId, userId, res) {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT e.organizer_id
+         FROM event_stages s JOIN events e ON e.id = s.event_id
+        WHERE s.id = ?`, [stageId]);
+    if (!rows.length) {
+      res.status(404).json({ error: 'Stage not found.' });
+      return false;
+    }
+    if (Number(rows[0].organizer_id) !== Number(userId)) {
+      res.status(403).json({ error: 'Only this tournament organizer can modify its matches.' });
+      return false;
+    }
+    return true;
+  } catch (err) {
+    fail(res, err);
+    return false;
+  }
+}
+
+async function requireMatchOrganizer(matchId, userId, res) {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT e.organizer_id
+         FROM matches m
+         JOIN event_stages s ON s.id = m.stage_id
+         JOIN events e ON e.id = s.event_id
+        WHERE m.id = ?`, [matchId]);
+    if (!rows.length) {
+      res.status(404).json({ error: 'Match not found.' });
+      return false;
+    }
+    if (Number(rows[0].organizer_id) !== Number(userId)) {
+      res.status(403).json({ error: 'Only this tournament organizer can modify its matches.' });
+      return false;
+    }
+    return true;
+  } catch (err) {
+    fail(res, err);
+    return false;
+  }
+}
+
 // GET /matches   GET /matches?event_id=1
 exports.list = async (req, res) => {
-  let sql = `SELECT m.id, e.id AS event_id, e.name AS event, s.name AS stage, m.format,
+  let sql = `SELECT m.id, m.stage_id, e.id AS event_id, e.name AS event, s.name AS stage, m.format,
                     m.team1_id, t1.name AS team1, m.team2_id, t2.name AS team2,
-                    m.team1_score, m.team2_score, w.name AS winner, m.status, m.scheduled_at,
+                    m.team1_score, m.team2_score, m.winner_team_id, w.name AS winner, m.status, m.scheduled_at,
                     m.bracket_round, m.bracket_slot
                FROM matches m
                JOIN event_stages s ON s.id = m.stage_id
@@ -160,6 +204,7 @@ exports.deleteComment = async (req, res) => {
 exports.create = async (req, res) => {
   const problem = checkMatch(req.body, false);
   if (problem) return res.status(400).json({ error: problem });
+  if (!await requireStageOrganizer(toId(req.body.stage_id), req.session.user.id, res)) return;
   try {
     const [r] = await pool.execute(
       `INSERT INTO matches (stage_id, team1_id, team2_id, format, status, scheduled_at, bracket_round, bracket_slot)
@@ -181,6 +226,7 @@ exports.create = async (req, res) => {
 exports.update = async (req, res) => {
   const id = toId(req.params.id);
   if (!id) return res.status(400).json({ error: 'Match id must be a positive whole number.' });
+  if (!await requireMatchOrganizer(id, req.session.user.id, res)) return;
   const problem = checkMatch(req.body, true);
   if (problem) return res.status(400).json({ error: problem });
 
@@ -222,6 +268,7 @@ exports.update = async (req, res) => {
 exports.remove = async (req, res) => {
   const id = toId(req.params.id);
   if (!id) return res.status(400).json({ error: 'Match id must be a positive whole number.' });
+  if (!await requireMatchOrganizer(id, req.session.user.id, res)) return;
   try {
     const [r] = await pool.execute('DELETE FROM matches WHERE id = ?', [id]);
     if (r.affectedRows === 0) return res.status(404).json({ error: 'Match not found.' });
@@ -283,10 +330,19 @@ exports.saveResult = async (req, res) => {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [[m]] = await conn.execute('SELECT id, team1_id, team2_id FROM matches WHERE id = ? FOR UPDATE', [id]);
+    const [[m]] = await conn.execute(
+      `SELECT m.id, m.team1_id, m.team2_id, e.organizer_id
+         FROM matches m
+         JOIN event_stages s ON s.id = m.stage_id
+         JOIN events e ON e.id = s.event_id
+        WHERE m.id = ? FOR UPDATE`, [id]);
     if (!m) {
       await conn.rollback();
       return res.status(404).json({ error: 'Match not found.' });
+    }
+    if (Number(m.organizer_id) !== Number(req.session.user.id)) {
+      await conn.rollback();
+      return res.status(403).json({ error: 'Only this tournament organizer can modify its results.' });
     }
     if (!m.team1_id || !m.team2_id) {
       await conn.rollback();

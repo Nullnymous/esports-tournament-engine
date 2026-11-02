@@ -23,6 +23,7 @@ app.use('/teams', require('./routes/teams'));
 app.use('/players', require('./routes/players'));
 app.use('/matches', require('./routes/matches'));
 app.use('/users', require('./routes/users'));
+app.use('/requests', require('./routes/changeRequests'));
 
 app.use((req, res) => res.status(404).json({ error: 'not found' }));
 

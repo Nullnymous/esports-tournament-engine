@@ -256,6 +256,9 @@ INSERT INTO users (username, password_hash, role) VALUES
  ('admin', 'scrypt$0ee1b02e7dea8cf4141e1d9882c772eb$00b893f864b2b2c8fb733501de8c516c50f446fd56ac23ab2c2429ba5c2c7852962506f9a5776a47de11fffb8500617f94d4b06dee5811f70f9b2ce08cf6f25c', 'admin'),
  ('fan',   'scrypt$ba73ecea8b65bc6d10ca6ce40008ca44$2a85502e9a3929bfa1d6fc4027fec7cdf1b15d28561523cc6bab4d41266aea3abbd54e26b5625433b981c175d4fc87f1d246bd5f5c8455927039c2c1235f045b', 'user');
 
+UPDATE events SET organizer_id = (SELECT id FROM users WHERE username = 'admin')
+WHERE organizer_id IS NULL;
+
 -- ---------------------------------------------------------------------
 -- Quick checks
 -- ---------------------------------------------------------------------

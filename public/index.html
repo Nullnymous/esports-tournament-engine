@@ -26,14 +26,23 @@
       </div>
     </div>
 
-    <!-- one event, two views: overview and knockout bracket -->
+    <!-- event views -->
     <div class="tabs event-tabs" role="tablist">
       <button type="button" role="tab" data-view="overview" class="active" aria-selected="true">Overview</button>
       <button type="button" role="tab" data-view="matches" aria-selected="false">Matches</button>
-      <button type="button" role="tab" data-view="bracket" aria-selected="false">Bracket</button>
+      <button type="button" role="tab" data-view="player-stats" aria-selected="false">Player Stats</button>
     </div>
 
-    <div id="view-bracket" class="hidden"><div id="brackets"></div></div>
+    <div id="view-player-stats" class="hidden">
+      <section class="card">
+        <h2>Tournament player stats</h2>
+        <p class="muted match-stat-note">Kills, deaths and assists are totals. ADR, HS%, ACS and rating are averages across maps.</p>
+        <div class="table-wrap"><table class="match-stat-table tournament-stat-table">
+          <thead><tr><th>Player</th><th>Team</th><th class="num">Maps</th><th class="num">K</th><th class="num">D</th><th class="num">A</th><th class="num">K/D</th><th class="num">ADR</th><th class="num">HS%</th><th class="num">ACS</th><th class="num">Rating</th></tr></thead>
+          <tbody id="playerStatsRows"></tbody>
+        </table></div>
+      </section>
+    </div>
 
     <!-- Matches tab: every match with filters, click one for maps + player stats -->
     <div id="view-matches" class="hidden">
@@ -47,10 +56,8 @@
         <h3>Maps</h3>
         <div class="maps" id="gameRows"></div>
         <h3>Player stats</h3>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Map</th><th>Player</th><th>Team</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">Assists</th><th class="num">ADR</th><th class="num">Rating</th></tr></thead>
-          <tbody id="statRows"></tbody>
-        </table></div>
+        <p class="muted match-stat-note">Select a map above to see its stats, or choose All maps for totals and averages.</p>
+        <div id="selectedStats"></div>
         <section class="youtube-comments" id="youtubeComments" aria-labelledby="commentsTitle">
           <div class="comments-heading"><h3 id="commentsTitle">Comments</h3><span id="commentCount"></span></div>
           <div class="comment-compose" id="commentCompose"></div>
@@ -59,23 +66,11 @@
       </section>
     </div>
 
-    <!-- Overview tab: only the short version -->
+    <!-- Overview: current stage, event standings, top players, and participating teams -->
     <div id="view-overview">
-    <!-- featured match: latest result, or the next match if nothing is finished yet -->
-    <div id="featured"></div>
-
+    <div class="tabs stage-tabs" id="overviewStageTabs" role="tablist" aria-label="Event stages"></div>
     <div class="row">
-      <div class="col-wide side-stack">
-        <section class="card">
-          <h2>Latest results</h2>
-          <div class="match-list" id="recentRows"></div>
-        </section>
-        <section class="card">
-          <h2>Up next</h2>
-          <div class="match-list" id="nextRows"></div>
-          <p><button type="button" class="small light" id="allMatchesBtn">See all matches</button></p>
-        </section>
-      </div>
+      <div class="col-wide side-stack" id="latestStage" role="tabpanel"></div>
       <div class="col-narrow side-stack">
         <section class="card">
           <h2>Standings</h2>
@@ -123,9 +118,9 @@
     // winner / loser class for a team name in a finished match
     const result = (m, name) => !m.winner ? '' : (m.winner === name ? 'won' : 'lost');
 
-    // ---------- event + tab are kept in the URL: index.html?event=1&tab=bracket ----------
+    // ---------- event + tab are kept in the URL: index.html?event=1&tab=matches ----------
     const params = new URLSearchParams(location.search);
-    const VIEWS = ['overview', 'matches', 'bracket'];
+    const VIEWS = ['overview', 'matches', 'player-stats'];
     let view = VIEWS.includes(params.get('tab')) ? params.get('tab') : 'overview';
 
     function saveUrl() {
@@ -143,8 +138,6 @@
         b.setAttribute('aria-selected', on);
       });
       VIEWS.forEach((v) => document.getElementById('view-' + v).classList.toggle('hidden', v !== name));
-      document.getElementById('page').classList.toggle('wide', name === 'bracket');
-      if (name === 'bracket') drawWires();   // lines can only be measured once the bracket is visible
       saveUrl();
     }
     document.querySelectorAll('.event-tabs button').forEach((b) => {
@@ -173,27 +166,6 @@
       if (!refreshPicker) refreshPicker = eventPicker(sel); else refreshPicker();
       showView(view);
       if (start) await loadEvent(start.id);
-    }
-
-    // the big score plate at the top
-    function drawFeatured(matches) {
-      const done = matches.filter((m) => m.status !== 'scheduled');
-      const m = done.length ? done[done.length - 1] : matches[0];
-      const box = document.getElementById('featured');
-      if (!m) { box.innerHTML = ''; return; }
-
-      const played = m.status !== 'scheduled';
-      const caption = m.status === 'finished' ? `<b>Final</b> ${esc(m.stage)}, ${esc(m.format)}`
-        : m.status === 'live' ? `<b>Live now</b> ${esc(m.stage)}`
-        : `<b>Next match</b> ${esc(when(m.scheduled_at))}`;
-
-      box.innerHTML = `
-        <div class="scorebug" role="group" aria-label="${esc(m.team1 || 'TBD')} ${played ? m.team1_score : ''} versus ${esc(m.team2 || 'TBD')} ${played ? m.team2_score : ''}">
-          <div class="team left ${result(m, m.team1)}"><span>${esc(m.team1 || 'TBD')}</span>${teamBadge(m.team1)}</div>
-          <div class="score">${played ? `${m.team1_score}<i>:</i>${m.team2_score}` : '<i>vs</i>'}</div>
-          <div class="team right ${result(m, m.team2)}">${teamBadge(m.team2)}<span>${esc(m.team2 || 'TBD')}</span></div>
-        </div>
-        <p class="featured-caption">${caption}</p>`;
     }
 
     // one line under the event name: dates, teams, progress, maps
@@ -230,6 +202,7 @@
 
     // ---------- match list: filters, date groups, relative time ----------
     let allMatches = [];
+    let matchStageNames = [];
     let filter = { stage: 'All', status: 'All' };
     const STATUS_FILTERS = {
       All: () => true,
@@ -257,7 +230,7 @@
     }
 
     function drawFilters() {
-      const stages = ['All', ...new Set(allMatches.map((m) => m.stage))];
+      const stages = ['All', ...matchStageNames];
       const group = (label, key, values) => `
         <div class="filter-group" role="group" aria-label="${label}">
           <span class="filter-label">${label}</span>
@@ -366,32 +339,85 @@
       }
     }
 
-    // Overview: the last few results and the next few matches only
-    function drawShortLists() {
-      const played = allMatches.filter((m) => m.status !== 'scheduled').reverse().slice(0, 4);
-      const next = allMatches.filter((m) => m.status === 'scheduled').slice(0, 4);
-      const recent = document.getElementById('recentRows');
-      const upcoming = document.getElementById('nextRows');
-      const rows = (list) => `<div role="list">${list.map((m) => matchRow(m, true)).join('')}</div>`;
-      recent.innerHTML = played.length ? rows(played)
-        : '<p class="empty">No results yet.</p>';
-      upcoming.innerHTML = next.length ? rows(next)
-        : '<p class="empty">No more matches to play.</p>';
-      bindRows(recent);
-      bindRows(upcoming);
+    function drawGroupStage(stage, matches, teams) {
+      const stageMatches = matches.filter((match) => Number(match.stage_id) === Number(stage.id));
+      const teamIds = new Set(stageMatches.flatMap((match) => [match.team1_id, match.team2_id]).filter(Boolean).map(Number));
+      const rows = [...teamIds].map((teamId) => {
+        const team = teams.find((entry) => Number(entry.id) === teamId);
+        const played = stageMatches.filter((match) => match.status === 'finished'
+          && (Number(match.team1_id) === teamId || Number(match.team2_id) === teamId));
+        const wins = played.filter((match) => Number(match.winner_team_id) === teamId).length;
+        return { teamId, name: team ? team.name : '', played: played.length, wins, losses: played.length - wins };
+      }).sort((a, b) => b.wins - a.wins || a.losses - b.losses || a.name.localeCompare(b.name));
+
+      return `<section class="card">
+        <h2>${esc(stage.name)}</h2>
+        <div class="table-wrap"><table class="standings">
+          <thead><tr><th></th><th>Team</th><th class="num" title="Played">P</th><th class="num" title="Won">W</th><th class="num" title="Lost">L</th></tr></thead>
+          <tbody>${rows.map((row, i) => `
+            <tr class="${i === 0 && row.wins > 0 ? 'leader' : ''}">
+              <td>${i + 1}</td>
+              <td class="team-name"><span class="team-cell">${teamBadge(row.name)}<a class="player-link" href="teams.html?id=${row.teamId}">${esc(row.name)}</a></span></td>
+              <td class="num">${row.played}</td><td class="num">${row.wins}</td><td class="num">${row.losses}</td>
+            </tr>`).join('') || '<tr><td colspan="5" class="empty">No group matches have been added yet.</td></tr>'}</tbody>
+        </table></div>
+      </section>`;
     }
-    document.getElementById('allMatchesBtn').onclick = () => showView('matches');
+
+    function defaultOverviewStage(stages, matches) {
+      const active = stages.find((stage) => matches.some((match) =>
+        Number(match.stage_id) === Number(stage.id) && match.status !== 'finished'));
+      if (active) return active;
+      return [...stages].reverse().find((stage) =>
+        matches.some((match) => Number(match.stage_id) === Number(stage.id))) || stages[stages.length - 1];
+    }
+
+    function drawOverviewStage(event, matches, bracketStages, selectedStageId) {
+      const stages = [...event.stages].sort((a, b) => Number(a.id) - Number(b.id));
+      const selectedStage = stages.find((stage) => String(stage.id) === String(selectedStageId));
+      const tabs = document.getElementById('overviewStageTabs');
+      const panel = document.getElementById('latestStage');
+
+      tabs.innerHTML = [...stages].reverse().map((stage) => {
+        const selected = selectedStage && Number(stage.id) === Number(selectedStage.id);
+        return `<button type="button" role="tab" id="overview-stage-${stage.id}"
+          aria-controls="latestStage" aria-selected="${Boolean(selected)}"
+          class="${selected ? 'active' : ''}" data-stage-id="${stage.id}">${esc(stage.name)}</button>`;
+      }).join('');
+      tabs.querySelectorAll('[data-stage-id]').forEach((button) => {
+        button.onclick = () => drawOverviewStage(event, matches, bracketStages, button.dataset.stageId);
+      });
+
+      if (!selectedStage) {
+        panel.removeAttribute('aria-labelledby');
+        panel.innerHTML = '<section class="card"><h2>Stages</h2><p class="empty">No stages have been added yet.</p></section>';
+        return;
+      }
+
+      panel.setAttribute('aria-labelledby', `overview-stage-${selectedStage.id}`);
+      const stageMatches = matches.filter((match) => Number(match.stage_id) === Number(selectedStage.id));
+      const isBracket = [selectedStage.name, selectedStage.format]
+        .some((value) => /elim|bracket|play.?off|knockout/i.test(value || ''))
+        || stageMatches.some((match) => match.bracket_round !== null && match.bracket_round !== undefined);
+      if (isBracket) {
+        const bracket = bracketStages.find((item) => Number(item.stage_id) === Number(selectedStage.id));
+        panel.innerHTML = bracket ? drawStage(bracket)
+          : `<section class="card"><h2>${esc(selectedStage.name)}</h2><p class="empty">No bracket matches have been added yet.</p></section>`;
+        drawWires();
+      } else {
+        panel.innerHTML = drawGroupStage(selectedStage, matches, event.teams);
+      }
+    }
 
     async function loadEvent(id) {
       document.getElementById('detailCard').classList.add('hidden');
       const ev = await api('GET', `/events/${id}`);
       allMatches = await api('GET', `/matches?event_id=${id}`);
+      matchStageNames = [...new Set([...ev.stages].sort((a, b) => Number(b.id) - Number(a.id)).map((stage) => stage.name))];
       filter = { stage: 'All', status: 'All' };   // new event, start unfiltered
-      drawFeatured(allMatches);
       drawStats(ev, allMatches);
       drawFilters();
       drawMatches();
-      drawShortLists();
 
       const table = await api('GET', `/events/${id}/standings`);
       drawWinBars(table);
@@ -403,12 +429,27 @@
           <td class="team-name"><span class="team-cell">${teamBadge(p.team)}<a class="player-link" href="players.html?id=${p.id}">${esc(p.handle)}</a></span></td>
           <td class="num">${p.maps}</td><td class="num"><b>${p.rating.toFixed(2)}</b></td></tr>`).join('')
         || '<tr><td colspan="4" class="empty">No player stats recorded for this event yet.</td></tr>';
+      const playerStats = await api('GET', `/events/${id}/player-stats`);
+      document.getElementById('playerStatsRows').innerHTML = playerStats.map((player) => `
+        <tr>
+          <td><a class="player-link" href="players.html?id=${player.id}">${esc(player.handle)}</a></td>
+          <td>${esc(player.teams)}</td>
+          <td class="num">${player.maps}</td><td class="num">${player.kills}</td><td class="num">${player.deaths}</td><td class="num">${player.assists}</td>
+          <td class="num">${player.kd === null ? '–' : player.kd.toFixed(2)}</td>
+          <td class="num">${player.adr === null ? '–' : player.adr.toFixed(1)}</td>
+          <td class="num">${player.headshot_percentage === null ? '–' : player.headshot_percentage.toFixed(2)}</td>
+          <td class="num">${player.avg_score === null ? '–' : player.avg_score.toFixed(0)}</td>
+          <td class="num">${player.rating === null ? '–' : player.rating.toFixed(2)}</td>
+        </tr>`).join('')
+        || '<tr><td colspan="11" class="empty">No player stats recorded for this tournament yet.</td></tr>';
       document.getElementById('standingRows').innerHTML = table.map((t, i) => `
         <tr class="${i === 0 && t.wins > 0 ? 'leader' : ''}"><td>${i + 1}</td><td class="team-name"><span class="team-cell">${teamBadge(t.team)}<a class="player-link" href="teams.html?id=${t.team_id}">${esc(t.team)}</a></span></td>
           <td class="num">${t.played}</td><td class="num">${t.wins}</td><td class="num">${t.losses}</td></tr>`).join('')
         || '<tr><td colspan="5" class="empty">No teams have joined this event yet.</td></tr>';
 
-      await loadBracket(id);
+      const bracketStages = await api('GET', `/events/${id}/bracket`);
+      const defaultStage = defaultOverviewStage(ev.stages, allMatches);
+      drawOverviewStage(ev, allMatches, bracketStages, defaultStage && defaultStage.id);
       await loadTeams(id);
     }
 
@@ -464,22 +505,117 @@
       syncRosterBtn();
     };
 
+    const SUM_STATS = ['kills', 'deaths', 'assists'];
+    const AVG_STATS = ['adr', 'headshot_percentage', 'avg_score', 'rating'];
+    const STAT_LABELS = [
+      ['kills', 'Kills'], ['deaths', 'Deaths'], ['assists', 'Assists'],
+      ['adr', 'ADR'], ['headshot_percentage', 'HS%'], ['avg_score', 'ACS'], ['rating', 'Rating'],
+    ];
+
+    function formatStat(value, digits = 0) {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return '–';
+      return Number(value).toFixed(digits);
+    }
+
+    function groupStatsByTeam(stats) {
+      const teams = new Map();
+      for (const stat of stats) {
+        if (!teams.has(stat.team_id)) teams.set(stat.team_id, { name: stat.team, stats: [] });
+        teams.get(stat.team_id).stats.push(stat);
+      }
+
+      return [...teams.values()].map(({ name, stats: teamStats }) => `
+        <section class="match-stat-team">
+          <h5>${esc(name)}</h5>
+          <div class="table-wrap"><table class="match-stat-table">
+            <thead><tr><th>Player</th>${STAT_LABELS.map(([, label]) => `<th class="num">${label}</th>`).join('')}</tr></thead>
+            <tbody>${teamStats.map((stat) => `
+              <tr>
+                <td><a class="player-link" href="players.html?id=${stat.player_id}">${esc(stat.handle)}</a></td>
+                ${STAT_LABELS.map(([field]) => `<td class="num">${formatStat(stat[field], field === 'adr' ? 1 : field === 'headshot_percentage' || field === 'rating' ? 2 : 0)}</td>`).join('')}
+              </tr>`).join('')}
+            </tbody>
+          </table></div>
+        </section>`).join('');
+    }
+
+    function aggregateMatchStats(stats) {
+      const players = new Map();
+      for (const stat of stats) {
+        const key = `${stat.team_id}:${stat.player_id}`;
+        if (!players.has(key)) {
+          players.set(key, {
+            ...stat,
+            ...Object.fromEntries(SUM_STATS.map((field) => [field, 0])),
+            ...Object.fromEntries(AVG_STATS.map((field) => [field, 0])),
+            ...Object.fromEntries(AVG_STATS.map((field) => [`${field}_count`, 0])),
+          });
+        }
+        const total = players.get(key);
+        for (const field of SUM_STATS) total[field] += Number(stat[field] || 0);
+        for (const field of AVG_STATS) {
+          if (stat[field] !== null && stat[field] !== undefined && stat[field] !== '') {
+            total[field] += Number(stat[field]);
+            total[`${field}_count`] += 1;
+          }
+        }
+      }
+
+      return [...players.values()].map((player) => {
+        for (const field of AVG_STATS) {
+          player[field] = player[`${field}_count`] ? player[field] / player[`${field}_count`] : null;
+        }
+        return player;
+      }).sort((a, b) => {
+        if (a.rating === null) return b.rating === null ? a.handle.localeCompare(b.handle) : 1;
+        if (b.rating === null) return -1;
+        return b.rating - a.rating;
+      });
+    }
+
+    function selectMatchStats(match, selection) {
+      document.querySelectorAll('#gameRows [data-stat-view]').forEach((button) => {
+        const selected = button.dataset.statView === selection;
+        button.classList.toggle('selected', selected);
+        button.setAttribute('aria-pressed', selected);
+      });
+
+      const allMaps = selection === 'all';
+      const stats = allMaps
+        ? aggregateMatchStats(match.stats)
+        : match.stats.filter((stat) => String(stat.game_id) === selection);
+      const heading = allMaps
+        ? '<h4>All maps</h4>'
+        : `<h4>${esc(match.games.find((game) => String(game.id) === selection)?.map_name || 'Map')}</h4>`;
+      const note = allMaps
+        ? '<p class="muted match-stat-note">Kills, deaths and assists are totals. ADR, HS%, ACS and rating are averages across maps.</p>'
+        : '';
+      document.getElementById('selectedStats').innerHTML = `${heading}${note}${
+        stats.length ? groupStatsByTeam(stats) : '<p class="empty">No player stats recorded for this selection.</p>'
+      }`;
+    }
+
     async function showMatch(id) {
       const m = await api('GET', `/matches/${id}`);
       if (view !== 'matches') showView('matches');   // match details live in the Matches tab
       document.getElementById('detailTitle').textContent =
         `${m.team1} ${m.team1_score} : ${m.team2_score} ${m.team2}`;
-      document.getElementById('gameRows').innerHTML = m.games.map((g) => `
-        <div class="map ${g.winner === m.team1 ? 't1' : ''}">
-          <h4>${esc(g.map_name)}</h4>
-          <div class="rounds">${g.team1_rounds} : ${g.team2_rounds}</div>
-          <p>${esc(g.winner || 'No winner')} won${g.duration_seconds ? `, ${Math.round(g.duration_seconds / 60)} min` : ''}</p>
-        </div>`).join('') || '<p class="muted">No maps recorded for this match yet.</p>';
-      document.getElementById('statRows').innerHTML = m.stats.map((s) => `
-        <tr><td>${esc(s.map_name)}</td><td><a class="player-link" href="players.html?id=${s.player_id}">${esc(s.handle)}</a></td><td>${esc(s.team)}</td>
-            <td class="num">${s.kills}</td><td class="num">${s.deaths}</td><td class="num">${s.assists}</td>
-            <td class="num">${s.adr ?? '–'}</td><td class="num">${s.rating ?? '–'}</td></tr>`).join('')
-        || '<tr><td colspan="8" class="empty">No player stats recorded for this match yet.</td></tr>';
+      document.getElementById('gameRows').innerHTML = `
+        <button type="button" class="map map-select" data-stat-view="all" aria-pressed="true">
+          <h4>All maps</h4>
+          <p>Match totals and averages</p>
+        </button>
+        ${m.games.map((g) => `
+          <button type="button" class="map map-select ${g.winner === m.team1 ? 't1' : ''}" data-stat-view="${g.id}" aria-pressed="false">
+            <h4>${esc(g.map_name)}</h4>
+            <div class="rounds">${g.team1_rounds} : ${g.team2_rounds}</div>
+            <p>${esc(g.winner || 'No winner')} won${g.duration_seconds ? `, ${Math.round(g.duration_seconds / 60)} min` : ''}</p>
+          </button>`).join('')}`;
+      document.getElementById('gameRows').onclick = (event) => {
+        const button = event.target.closest('[data-stat-view]');
+        if (button) selectMatchStats(m, button.dataset.statView);
+      };
+      selectMatchStats(m, 'all');
       const card = document.getElementById('detailCard');
       card.classList.remove('hidden');
       await loadComments(m.id, m.status === 'finished');

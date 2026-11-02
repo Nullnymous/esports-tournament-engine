@@ -2,6 +2,24 @@
 const pool = require('../db');
 const { toId, isDate, fail, isFkInUse, isFkMissing, isDuplicate, isCheckFailed } = require('../utils/http');
 
+async function requireOrganizer(eventId, userId, res) {
+  try {
+    const [rows] = await pool.execute('SELECT organizer_id FROM events WHERE id = ?', [eventId]);
+    if (!rows.length) {
+      res.status(404).json({ error: 'Event not found.' });
+      return false;
+    }
+    if (Number(rows[0].organizer_id) !== Number(userId)) {
+      res.status(403).json({ error: 'Only this tournament organizer can modify it.' });
+      return false;
+    }
+    return true;
+  } catch (err) {
+    fail(res, err);
+    return false;
+  }
+}
+
 // returns an error message, or null if the body is OK
 // partial = true for PATCH (only check fields that are sent)
 function checkEvent(body, partial) {
@@ -33,6 +51,20 @@ exports.list = async (req, res) => {
   }
 };
 
+exports.managementList = async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT e.id, e.name, e.start_date, e.end_date, e.organizer_id,
+              u.username AS organizer_username,
+              (SELECT COUNT(*) FROM event_teams et WHERE et.event_id = e.id) AS team_count
+         FROM events e LEFT JOIN users u ON u.id = e.organizer_id
+        ORDER BY e.start_date DESC, e.id`);
+    res.json(rows);
+  } catch (err) {
+    fail(res, err);
+  }
+};
+
 // GET /events/:id
 exports.getOne = async (req, res) => {
   const id = toId(req.params.id);
@@ -50,6 +82,39 @@ exports.getOne = async (req, res) => {
         ORDER BY t.name`, [id]);
 
     res.json({ ...events[0], stages, teams });
+  } catch (err) {
+    fail(res, err);
+  }
+};
+
+// GET /events/organizers - developer tools for assigning legacy events.
+exports.organizers = async (req, res) => {
+  try {
+    const [rows] = await pool.execute("SELECT id, username FROM users WHERE role = 'admin' ORDER BY username");
+    res.json(rows);
+  } catch (err) {
+    fail(res, err);
+  }
+};
+
+// PATCH /events/:id/organizer { organizer_id } - only unassigned legacy events can be assigned.
+exports.assignOrganizer = async (req, res) => {
+  const id = toId(req.params.id);
+  const organizerId = toId(req.body.organizer_id);
+  if (!id || !organizerId) return res.status(400).json({ error: 'Event and organizer ids must be positive whole numbers.' });
+  try {
+    const [result] = await pool.execute(
+      `UPDATE events SET organizer_id = ?
+        WHERE id = ? AND organizer_id IS NULL
+          AND EXISTS (SELECT 1 FROM users WHERE id = ? AND role = 'admin')`,
+      [organizerId, id, organizerId]);
+    if (!result.affectedRows) {
+      const [[event]] = await pool.execute('SELECT organizer_id FROM events WHERE id = ?', [id]);
+      if (!event) return res.status(404).json({ error: 'Event not found.' });
+      if (event.organizer_id !== null) return res.status(409).json({ error: 'This event already has an organizer.' });
+      return res.status(404).json({ error: 'Admin organizer not found.' });
+    }
+    res.json({ ok: true, id, organizer_id: organizerId });
   } catch (err) {
     fail(res, err);
   }
@@ -126,6 +191,47 @@ exports.leaderboard = async (req, res) => {
   }
 };
 
+// GET /events/:id/player-stats -> tournament totals and per-map averages
+exports.playerStats = async (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Event id must be a positive whole number.' });
+  try {
+    const [rows] = await pool.execute(
+      `SELECT p.id, p.handle, GROUP_CONCAT(DISTINCT t.name ORDER BY t.name SEPARATOR ', ') AS teams,
+              COUNT(*) AS maps,
+              SUM(st.kills) AS kills, SUM(st.deaths) AS deaths, SUM(st.assists) AS assists,
+              AVG(st.adr) AS adr, AVG(st.headshot_percentage) AS headshot_percentage,
+              AVG(st.avg_score) AS avg_score, AVG(st.rating) AS rating
+         FROM player_game_stats st
+         JOIN players p      ON p.id = st.player_id
+         JOIN teams t        ON t.id = st.team_id
+         JOIN match_games g  ON g.id = st.game_id
+         JOIN matches m      ON m.id = g.match_id
+         JOIN event_stages s ON s.id = m.stage_id
+        WHERE s.event_id = ?
+        GROUP BY p.id, p.handle
+        ORDER BY rating DESC, p.handle`, [id]);
+    res.json(rows.map((row) => {
+      const kills = Number(row.kills || 0);
+      const deaths = Number(row.deaths || 0);
+      return {
+        ...row,
+        maps: Number(row.maps),
+        kills,
+        deaths,
+        assists: Number(row.assists || 0),
+        kd: deaths ? kills / deaths : null,
+        adr: row.adr === null ? null : Number(row.adr),
+        headshot_percentage: row.headshot_percentage === null ? null : Number(row.headshot_percentage),
+        avg_score: row.avg_score === null ? null : Number(row.avg_score),
+        rating: row.rating === null ? null : Number(row.rating),
+      };
+    }));
+  } catch (err) {
+    fail(res, err);
+  }
+};
+
 // GET /events/:id/bracket  -> every knockout stage of the event with its bracket matches
 exports.bracket = async (req, res) => {
   const id = toId(req.params.id);
@@ -172,8 +278,8 @@ exports.create = async (req, res) => {
   if (problem) return res.status(400).json({ error: problem });
   try {
     const [r] = await pool.execute(
-      'INSERT INTO events (name, start_date, end_date) VALUES (?, ?, ?)',
-      [String(req.body.name).trim(), req.body.start_date, req.body.end_date || null]);
+      'INSERT INTO events (name, start_date, end_date, organizer_id) VALUES (?, ?, ?, ?)',
+      [String(req.body.name).trim(), req.body.start_date, req.body.end_date || null, req.session.user.id]);
     res.status(201).json({ ok: true, id: r.insertId });
   } catch (err) {
     if (isCheckFailed(err)) return res.status(400).json({ error: 'End date cannot be before the start date.' });
@@ -185,6 +291,7 @@ exports.create = async (req, res) => {
 exports.update = async (req, res) => {
   const id = toId(req.params.id);
   if (!id) return res.status(400).json({ error: 'Event id must be a positive whole number.' });
+  if (!await requireOrganizer(id, req.session.user.id, res)) return;
   const problem = checkEvent(req.body, true);
   if (problem) return res.status(400).json({ error: problem });
 
@@ -211,6 +318,7 @@ exports.update = async (req, res) => {
 exports.remove = async (req, res) => {
   const id = toId(req.params.id);
   if (!id) return res.status(400).json({ error: 'Event id must be a positive whole number.' });
+  if (!await requireOrganizer(id, req.session.user.id, res)) return;
   try {
     const [r] = await pool.execute('DELETE FROM events WHERE id = ?', [id]);
     if (r.affectedRows === 0) return res.status(404).json({ error: 'Event not found.' });
@@ -225,6 +333,7 @@ exports.remove = async (req, res) => {
 exports.addStage = async (req, res) => {
   const id = toId(req.params.id);
   if (!id) return res.status(400).json({ error: 'Event id must be a positive whole number.' });
+  if (!await requireOrganizer(id, req.session.user.id, res)) return;
   const name = String(req.body.name ?? '').trim();
   const format = String(req.body.format ?? '').trim();
   if (name.length < 1 || name.length > 50) return res.status(400).json({ error: 'Stage name must be 1-50 characters.' });
@@ -244,6 +353,7 @@ exports.removeStage = async (req, res) => {
   const id = toId(req.params.id);
   const stageId = toId(req.params.stageId);
   if (!id || !stageId) return res.status(400).json({ error: 'Event id and stage id must be positive whole numbers.' });
+  if (!await requireOrganizer(id, req.session.user.id, res)) return;
   try {
     const [r] = await pool.execute('DELETE FROM event_stages WHERE id = ? AND event_id = ?', [stageId, id]);
     if (r.affectedRows === 0) return res.status(404).json({ error: 'Stage not found for this event.' });
@@ -258,6 +368,7 @@ exports.addTeam = async (req, res) => {
   const id = toId(req.params.id);
   const teamId = toId(req.body.team_id);
   if (!id || !teamId) return res.status(400).json({ error: 'Event id and team id must be positive whole numbers.' });
+  if (!await requireOrganizer(id, req.session.user.id, res)) return;
   try {
     await pool.execute(
       "INSERT INTO event_teams (event_id, team_id, seed, status) VALUES (?, ?, ?, 'active')",
@@ -275,6 +386,7 @@ exports.removeTeam = async (req, res) => {
   const id = toId(req.params.id);
   const teamId = toId(req.params.teamId);
   if (!id || !teamId) return res.status(400).json({ error: 'Event id and team id must be positive whole numbers.' });
+  if (!await requireOrganizer(id, req.session.user.id, res)) return;
   try {
     const [r] = await pool.execute('DELETE FROM event_teams WHERE event_id = ? AND team_id = ?', [id, teamId]);
     if (r.affectedRows === 0) return res.status(404).json({ error: 'This team is not in the event.' });

@@ -1,6 +1,4 @@
-// Knockout bracket, shown in the Bracket tab of index.html.
-// loadBracket(eventId) gets the bracket of one event and draws it into #brackets.
-// drawWires() needs the boxes to be on screen, so call it again when the tab is opened.
+// Knockout brackets, shown as stages in the Overview tab of index.html.
 
 // name of a round counted from the end: last = Final
 function roundName(r, total) {
@@ -107,15 +105,6 @@ function drawWires() {
     });
     svg.innerHTML = grey + lit;
   });
-}
-
-async function loadBracket(eventId) {
-  const box = document.getElementById('brackets');
-  const stages = await api('GET', `/events/${eventId}/bracket`);
-  box.innerHTML = stages.length ? stages.map(drawStage).join('')
-    : `<div class="card"><h2>No bracket yet</h2>
-         <p class="muted">This event has no knockout matches. An admin can add first-round matches with a bracket round and slot on the Manage page.</p></div>`;
-  drawWires();
 }
 
 let wireTimer;

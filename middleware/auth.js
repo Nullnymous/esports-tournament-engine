@@ -1,6 +1,6 @@
 // middleware/auth.js - runs before the controller: are you logged in? is your role allowed?
-//   developer : manage users + everything admin can do
-//   admin     : manage events, teams, players, matches
+//   developer : manage users + request tournament changes
+//   admin     : manage tournaments, teams, players, matches
 //   user      : read only
 
 // 401 = we don't know who you are
@@ -12,7 +12,7 @@ function requireLogin(req, res, next) {
 }
 
 // 403 = we know who you are, but your role can't do this
-// usage:  router.post('/', requireRole('admin', 'developer'), ctrl.create);
+// usage:  router.post('/', requireRole('admin'), ctrl.create);
 function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.session.user) {
@@ -25,8 +25,10 @@ function requireRole(...roles) {
   };
 }
 
-// the two groups we use in the routers
-const canManage = requireRole('admin', 'developer');
+// the role groups used by routers
+const adminOnly = requireRole('admin');
+const canManage = adminOnly;
 const devOnly = requireRole('developer');
+const adminOrDeveloper = requireRole('admin', 'developer');
 
-module.exports = { requireLogin, requireRole, canManage, devOnly };
+module.exports = { requireLogin, requireRole, canManage, adminOnly, devOnly, adminOrDeveloper };
