@@ -11,6 +11,7 @@ Run in this order:
 7. `sql/07_tournament_change_requests.sql` - only for an existing database: adds `events.organizer_id` + the change request table and gives old events to `admin` (fresh 01 + 04 already do this)
 
 Running 01 again resets everything, so run 02, 03 and 04 again after it.
+**Shortcut:** `sql/reset_demo.sql` is 01-04 in one file - run it to reset the demo data in one click.
 
 ## 2. Run the app
 ```bash
@@ -64,32 +65,39 @@ utils/passwords.js   scrypt hash + verify
 utils/http.js        toId(), isDate(), fail() generic 500, FK / CHECK / SIGNAL helpers
 routes/*.js          URL -> middleware -> controller
 controllers/*.js     SQL, always with ? placeholders
-public/              index.html (Overview / Matches / Bracket tabs), bracket.js, teams.html, players.html, admin.html, common.js, style.css
+public/              index.html (Overview / Matches / Player Stats tabs; Overview draws the bracket for playoff stages), bracket.js, settings.html, teams.html, players.html, admin.html, common.js, style.css
 public/logos/        team logos (game-icons.net, CC BY 3.0 - see CREDITS.txt)
-sql/                 01 tables · 02 triggers + procedures · 03 MySQL account · 04 sample data
+sql/                 01 tables · 02 triggers + procedures · 03 MySQL account · 04 sample data · reset_demo.sql (01-04 in one file) · demo_queries.sql (Workbench SELECTs) · 05-07 upgrades for old databases
 ```
 
-## 6. Demo test cases (follow the rubric order)
+## 6. Demo test cases (same order as the Demo Guide, 10 min hard stop)
 
-| # | Criterion | Test case | Expected |
-|---|---|---|---|
-| 1 | ER & Schema (6) | Show ERD, then the tables in Workbench. Point at PK/FK, e.g. `matches.team1_id -> teams.id`. Show `.env` -> `db.js` -> a controller | 10 tables match the ERD |
-| 2 | CRUD (7) | Log in as admin. Teams tab: add "Thammasat Titans" -> edit name -> delete | each change shows in Workbench `SELECT * FROM teams` |
-| 2 | CRUD validation | Add a team with an empty name / add an event with end date before start | red error message, nothing saved |
-| 2 | CRUD + FK | Delete "Bangkok Tigers" | 409 "still used by matches..." (FK protects data) |
-| 3 | UI (3) | Move between Tournaments, Players and Manage. Switch events with the event picker, then the Overview / Matches / Bracket tabs (the event stays the same). Use the Stage / Status filters | smooth, 3 pages |
-| 4 | Roles (4) | Log in (button top right) as **fan**: no Manage link, Manage page says read only. In Postman send `POST /auth/login` as fan first, then `POST /teams` | 403 (without the login it is 401) |
-| 4 | Roles | Log in as **admin**: no Users tab. **dev**: Users tab, change fan -> admin | only developer sees users |
-| 5 | Security (4) | Show `?` placeholders in a controller, credentials in `.env`, `03_accounts.sql` grants. Type `' OR 1=1 --` as a username | login fails normally, no SQL error shown |
-| 6 | Trigger (3) | Matches tab: match 3 -> score 2 : 0, status finished -> Save | Winner column fills in by itself (trigger) |
-| 6 | Trigger guard | Set 1 : 1 and finished | "A finished match cannot be a draw." (SIGNAL) |
-| 6 | Procedure | Tournaments page standings, or `CALL event_standings(1);` in Workbench | wins / losses update after test above |
-| 6 | Bracket guard | Do this BEFORE the bracket step: try to finish the semi-final Ayutthaya Archers vs TBD | "Both teams must be known before a match can finish." |
-| 6 | Bracket procedure | Bracket tab: Wolves vs Panthers is still to play. Manage > Matches: set it 1 : 2, finished, Save. Reload the Bracket tab | Panthers appear in the semi-final by themselves (`advance_winner` called in the same transaction as the save) |
-| 6 | Result form (transaction + trigger + procedure) | Manage > Matches > **Result** on "Siam Phoenix vs Rangsit Rockets": Mirage 13-8, Nuke 13-11, a few player stats, Save | match becomes 2 : 0 finished, winner set by the trigger, stats show in the match detail, the player profile and Top players |
-| 6 | Transfer (transaction) | Manage > Players > Move player: beam to Rangsit Rockets | old roster row closed, new one opened; profile team history shows both |
-| 6 | Transaction (bonus) | Add a player with a team (2 inserts in one transaction). Delete player `krit` who has stats | added OK / 409 and roster row is NOT lost (rollback) |
-| 7 | Q&A (3) | Each member explains the files they own | |
+**Before we are called:** run `sql/reset_demo.sql` in Workbench, `npm start`, open 3 browser windows (normal + private + another browser) logged in as admin / dev / fan, open `sql/demo_queries.sql` in a Workbench query tab, open in the editor: `.env`, `db.js`, `routes/teams.js`, `controllers/teamController.js`, `middleware/auth.js`, `utils/http.js` (`fail()`), `sql/02_routines.sql`. Make the font bigger. Timekeeper signals at 5:00 and 8:30.
+
+If something breaks: say so, go to the next test case. If the data is messy, run `sql/reset_demo.sql` again and log in again.
+
+| ID | Time | Criterion | Role | Steps | Expected | Pass |
+|---|---|---|---|---|---|---|
+| — | 0:00 | Intro (Professionalism) | — | Members + who did what, problem in one sentence, 3 roles, Node.js + Express + MySQL | | |
+| TC01 | 0:45 | ERD & schema | — | ERD in Workbench (Database > Reverse Engineer). Name the relationships: teams 1:N roster_membership N:1 players, events 1:N event_stages 1:N matches, events M:N teams via event_teams. Open `matches` in schema view | 12 tables · `matches.team1_id` FK -> `teams.id`, `matches.stage_id` FK -> `event_stages.id` | ☐ |
+| TC02 | 1:45 | ERD & schema | — | `.env` -> `db.js` (pool reads `process.env`) -> `controllers/eventController.js` `standings` / `bracket` (joins matches, stages, teams) | app reaches MySQL only through the pool | ☐ |
+| TC03 | 2:15 | CRUD Create | admin | Manage > Teams > add "Thammasat Titans" > Save. Re-run `SELECT * FROM teams` | new team in the list and in MySQL | ☐ |
+| TC04 | 2:50 | CRUD Read + navigation | fan | Tournaments -> Teams -> click a team (detail) -> Players | list + detail pages load, nav bar works | ☐ |
+| TC05 | 3:20 | CRUD Update | admin | Edit "Thammasat Titans" -> "TU Titans". Re-run SELECT | new name in UI and MySQL | ☐ |
+| TC06 | 3:50 | CRUD Delete | admin | Delete "TU Titans". Then try deleting "Bangkok Tigers" | first is gone from UI + MySQL · second 409 "still used by matches" (FK protects data) | ☐ |
+| TC07 | 4:30 | CRUD validation | admin | Add a team with an empty name | red error message, no row added | ☐ |
+| TC08 | 5:00 | Access control | fan | No Manage link. Postman: `POST /auth/login` as fan, then `POST /teams` | button hidden · server returns 403 (401 without login). Show `requireRole` in `middleware/auth.js` | ☐ |
+| TC09 | 5:45 | Access control | dev / admin | dev: Manage > Users, change fan -> admin and back. Try to edit a tournament (403), send a change request instead. admin: no Users tab, sees the request under Change requests and answers it | only dev manages users · only the organizer admin changes a tournament | ☐ |
+| TC10 | 6:45 | Security | — | Type `' OR '1'='1` as username and password | "Username or password is incorrect.", no SQL error | ☐ |
+| TC11 | 7:15 | Security | — | `?` placeholders in `teamController.js`, `.env` in `.gitignore`, `03_accounts.sql` grants (no DROP/ALTER) | no credentials or string-built SQL in code | ☐ |
+| TC12 | 7:45 | Security | admin | Add a team called "Bangkok Tigers" (duplicate). Show `fail()` in `utils/http.js`. Optional: `SELECT username, password_hash FROM users` | short message, no MySQL error text · detail only in the server log · passwords are scrypt hashes | ☐ |
+| TC13 | 8:15 | Trigger | admin | Manage > Matches: match 3 -> 2 : 0, finished, Save. Re-run the matches SELECT. Then try 1 : 1 finished | `winner_team_id` filled by `trg_matches_winner_update` · draw refused by SIGNAL | ☐ |
+| TC14 | 8:50 | Stored procedure | admin | Manage > Matches: Wolves vs Panthers -> 1 : 2, finished, Save. Tournaments > Overview > Playoffs. Then `CALL event_standings(1);` | Panthers move to the semi-final by themselves (`advance_winner`, same transaction as the save) · standings come from the procedure | ☐ |
+| — | 9:30 | Wrap-up | — | "We ran 14 test cases covering all 7 criteria; all passed." | | |
+
+Extra cases if Q&A asks (not in the 10 minutes): Result form on "Siam Phoenix vs Rangsit Rockets" (maps + player stats in one transaction) · Move player beam to Rangsit Rockets (transaction) · try to finish Ayutthaya Archers vs TBD ("Both teams must be known").
+
+**Q&A:** the evaluators ask individual members. Each person should also be able to explain one feature they did not build: button click -> route -> middleware -> controller -> SQL.
 
 ## 7. How the bracket works
 - `matches.bracket_round` / `bracket_slot` say where a match sits (round 1 = first round, slots top to bottom). Group matches leave them empty.
