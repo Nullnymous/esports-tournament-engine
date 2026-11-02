@@ -123,8 +123,12 @@
         <h2>Matches</h2>
         <form class="inline" id="matchForm">
           <label class="field">Stage <select id="matchStage"></select></label>
-          <label class="field">Team 1 <select id="matchTeam1"></select></label>
-          <label class="field">Team 2 <select id="matchTeam2"></select></label>
+          <label class="field">Team 1
+            <span class="match-team-picker"><span id="matchTeam1Badge" aria-hidden="true"></span><select id="matchTeam1" required></select></span>
+          </label>
+          <label class="field">Team 2
+            <span class="match-team-picker"><span id="matchTeam2Badge" aria-hidden="true"></span><select id="matchTeam2" required></select></span>
+          </label>
           <label class="field">Format <select id="matchFormat"><option>BO1</option><option selected>BO3</option><option>BO5</option></select></label>
           <label class="field">Start time <input id="matchTime" type="datetime-local"></label>
           <label class="field">Bracket round <input id="matchRound" type="number" min="1" max="4" size="3" placeholder="-"></label>
@@ -350,19 +354,38 @@
 
     // ---------- matches ----------
     async function loadMatches() {
-      teamsCache = await api('GET', '/teams');
+      await loadTeamLogos();
       const events = (await api('GET', '/events/manage'))
         .filter((event) => Number(event.organizer_id) === Number(currentUser.id));
+      const teamsByEvent = new Map();
       const stageOptions = [];
       for (const e of events) {
         const full = await api('GET', `/events/${e.id}`);
-        full.stages.forEach((s) => stageOptions.push(`<option value="${s.id}">${esc(e.name)} - ${esc(s.name)}</option>`));
+        teamsByEvent.set(String(e.id), full.teams);
+        full.stages.forEach((s) => stageOptions.push(`<option value="${s.id}" data-event-id="${e.id}">${esc(e.name)} - ${esc(s.name)}</option>`));
       }
       $('matchStage').innerHTML = stageOptions.join('');
-      const teamOptions = teamsCache.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
-      $('matchTeam1').innerHTML = teamOptions;
-      $('matchTeam2').innerHTML = teamOptions;
-      if (teamsCache.length > 1) $('matchTeam2').selectedIndex = 1;   // two different teams by default
+      function updateMatchTeamOptions() {
+        const eventId = $('matchStage').selectedOptions[0]?.dataset.eventId;
+        const teams = teamsByEvent.get(String(eventId)) || [];
+        const teamOptions = teams.map((team) => `<option value="${team.id}">${esc(team.name)}</option>`).join('')
+          || '<option value="">No teams have joined this event</option>';
+        $('matchTeam1').innerHTML = teamOptions;
+        $('matchTeam2').innerHTML = teamOptions;
+        if (teams.length > 1) $('matchTeam2').selectedIndex = 1;
+        updateMatchTeamBadge('matchTeam1', 'matchTeam1Badge', teams);
+        updateMatchTeamBadge('matchTeam2', 'matchTeam2Badge', teams);
+      }
+      function updateMatchTeamBadge(selectId, badgeId, teams) {
+        const selectedTeam = teams.find((team) => Number(team.id) === Number($(selectId).value));
+        $(badgeId).innerHTML = teamBadge(selectedTeam ? selectedTeam.name : null);
+      }
+      $('matchTeam1').onchange = () => updateMatchTeamBadge(
+        'matchTeam1', 'matchTeam1Badge', teamsByEvent.get(String($('matchStage').selectedOptions[0]?.dataset.eventId)) || []);
+      $('matchTeam2').onchange = () => updateMatchTeamBadge(
+        'matchTeam2', 'matchTeam2Badge', teamsByEvent.get(String($('matchStage').selectedOptions[0]?.dataset.eventId)) || []);
+      $('matchStage').onchange = updateMatchTeamOptions;
+      updateMatchTeamOptions();
 
       const rows = (await api('GET', '/matches'))
         .filter((match) => events.some((event) => Number(event.id) === Number(match.event_id)));

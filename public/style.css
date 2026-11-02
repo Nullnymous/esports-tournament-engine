@@ -1179,6 +1179,17 @@ form.inline {
   flex-wrap: wrap;
 }
 
+.match-team-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.match-team-picker .avatar {
+  width: 32px;
+  height: 32px;
+}
+
 /* login dialog */
 dialog.login {
   background: var(--panel);
