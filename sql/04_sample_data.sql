@@ -14,7 +14,7 @@ USE matchpoint;
 
 INSERT INTO events (id, name, start_date, end_date) VALUES
  (1, 'SIIT Esports Cup 2026', '2026-11-20', '2026-11-30'),
- (2, 'Rangsit Winter Clash',  '2026-10-25', '2026-11-15');
+ (2, 'Rangsit Winter Clash', '2026-10-25', '2026-11-15');
 
 INSERT INTO event_stages (id, event_id, name, format) VALUES
 -- SIIT Esports Cup = knockout only (bracket), Rangsit Winter Clash = round robin only (table)
@@ -257,10 +257,11 @@ INSERT INTO player_game_stats (game_id, player_id, team_id, kills, deaths, assis
 INSERT INTO users (username, password_hash, role) VALUES
  ('dev',   'scrypt$34ec357a3797efca96ab9c67706c5f60$3a73de6c0c421bc237703da164ea19a4ffda53365a03dd15c43c85cd037ede8657747e13d6a28f0da2ef3cb6d577efaa40fb0ce5a90d53e36e1d60ab34ed3db3', 'developer'),
  ('admin', 'scrypt$0ee1b02e7dea8cf4141e1d9882c772eb$00b893f864b2b2c8fb733501de8c516c50f446fd56ac23ab2c2429ba5c2c7852962506f9a5776a47de11fffb8500617f94d4b06dee5811f70f9b2ce08cf6f25c', 'admin'),
- ('fan',   'scrypt$ba73ecea8b65bc6d10ca6ce40008ca44$2a85502e9a3929bfa1d6fc4027fec7cdf1b15d28561523cc6bab4d41266aea3abbd54e26b5625433b981c175d4fc87f1d246bd5f5c8455927039c2c1235f045b', 'user');
+ ('fan',   'scrypt$ba73ecea8b65bc6d10ca6ce40008ca44$2a85502e9a3929bfa1d6fc4027fec7cdf1b15d28561523cc6bab4d41266aea3abbd54e26b5625433b981c175d4fc87f1d246bd5f5c8455927039c2c1235f045b', 'user'),
+ ('admin2', 'scrypt$0ee1b02e7dea8cf4141e1d9882c772eb$00b893f864b2b2c8fb733501de8c516c50f446fd56ac23ab2c2429ba5c2c7852962506f9a5776a47de11fffb8500617f94d4b06dee5811f70f9b2ce08cf6f25c', 'admin');
 
-UPDATE events SET organizer_id = (SELECT id FROM users WHERE username = 'admin')
-WHERE organizer_id IS NULL;
+UPDATE events SET organizer_id = 2 WHERE id = 1;
+UPDATE events SET organizer_id = 4 WHERE id = 2;
 
 -- ---------------------------------------------------------------------
 -- Quick checks
