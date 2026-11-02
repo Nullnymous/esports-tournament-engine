@@ -83,14 +83,24 @@ If something breaks: say so, go to the next test case. If the data is messy, run
 | TC05 | 3:20 | CRUD Update | admin | Edit "Thammasat Titans" -> "TU Titans". Re-run SELECT | new name in UI and MySQL | ☐ |
 | TC06 | 3:50 | CRUD Delete | admin | Delete "TU Titans". Then try deleting "Bangkok Tigers" | first is gone from UI + MySQL · second 409 "still used by matches" (FK protects data) | ☐ |
 | TC07 | 4:30 | CRUD validation | admin | Add a team with an empty name | red error message, no row added | ☐ |
-| TC08 | 5:00 | Access control | fan | No Manage link. Postman: `POST /auth/login` as fan, then `POST /teams` | button hidden · server returns 403 (401 without login). Show `requireRole` in `middleware/auth.js` | ☐ |
-| TC09 | 5:45 | Access control | dev / admin | dev: Manage > Users, change fan -> admin and back. Try to edit a tournament (403), send a change request instead. admin: no Users tab, sees the request under Change requests and answers it | only dev manages users · only the organizer admin changes a tournament | ☐ |
+| TC08 | 5:00 | Access control | fan | No Manage link. Browser console (snippet A below) sends `POST /teams` with the fan's session | button hidden · server returns 403 `You are not allowed to do that.` Show `requireRole` in `middleware/auth.js` | ☐ |
+| TC09 | 5:45 | Access control | dev / admin | dev: Manage > Users, change fan -> admin and back. Try to edit a tournament with snippet B (403), send a change request instead. admin: no Users tab, sees the request under Change requests and answers it | only dev manages users · only the organizer admin changes a tournament | ☐ |
 | TC10 | 6:45 | Security | — | Type `' OR '1'='1` as username and password | "Username or password is incorrect.", no SQL error | ☐ |
 | TC11 | 7:15 | Security | — | `?` placeholders in `teamController.js`, `.env` in `.gitignore`, `03_accounts.sql` grants (no DROP/ALTER) | no credentials or string-built SQL in code | ☐ |
 | TC12 | 7:45 | Security | admin | Add a team called "Bangkok Tigers" (duplicate). Show `fail()` in `utils/http.js`. Optional: `SELECT username, password_hash FROM users` | short message, no MySQL error text · detail only in the server log · passwords are scrypt hashes | ☐ |
 | TC13 | 8:15 | Trigger | admin | Manage > Matches: Bangkok Tigers vs Chao Phraya Wolves (Rangsit Winter Clash) -> 2 : 0, finished, Save. Re-run the matches SELECT. Then try 1 : 1 finished | `winner_team_id` filled by `trg_matches_winner_update` · draw refused by SIGNAL | ☐ |
 | TC14 | 8:50 | Stored procedure | admin | Manage > Matches: Wolves vs Panthers -> 1 : 2, finished, Save. Tournaments > SIIT Esports Cup > Overview. Then `CALL event_standings(2);` (Rangsit Winter Clash table after TC13) | Panthers move to the semi-final by themselves (`advance_winner`, same transaction as the save) · standings come from the procedure | ☐ |
 | — | 9:30 | Wrap-up | — | "We ran 14 test cases covering all 7 criteria; all passed." | | |
+
+**Browser console snippets** (Chrome: Cmd + Option + J, type `allow pasting` once per window, then paste):
+
+```js
+// A - fan window: create a team without being admin -> 403
+await (await fetch('/teams', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:'Hack Team'})})).json()
+
+// B - dev window: change a tournament without being its organizer -> 403
+await (await fetch('/events/1', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:'x'})})).json()
+```
 
 Extra cases if Q&A asks (not in the 10 minutes): Result form on "Siam Phoenix vs Rangsit Rockets" (maps + player stats in one transaction) · Move player beam to Rangsit Rockets (transaction) · try to finish Ayutthaya Archers vs TBD ("Both teams must be known").
 
