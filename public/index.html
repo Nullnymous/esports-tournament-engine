@@ -55,8 +55,6 @@
         <h2 id="detailTitle"></h2>
         <h3>Maps</h3>
         <div class="maps" id="gameRows"></div>
-        <h3>Player stats</h3>
-        <p class="muted match-stat-note">Select a map above to see its stats, or choose All maps for totals and averages.</p>
         <div id="selectedStats"></div>
         <section class="youtube-comments" id="youtubeComments" aria-labelledby="commentsTitle">
           <div class="comments-heading"><h3 id="commentsTitle">Comments</h3><span id="commentCount"></span></div>
@@ -524,9 +522,9 @@
         teams.get(stat.team_id).stats.push(stat);
       }
 
-      return [...teams.values()].map(({ name, stats: teamStats }) => `
+      return [...teams.entries()].map(([teamId, { name, stats: teamStats }]) => `
         <section class="match-stat-team">
-          <h5>${esc(name)}</h5>
+          <h5><a class="player-link match-stat-team-link" href="teams.html?id=${encodeURIComponent(teamId)}">${teamBadge(name)}<span>${esc(name)}</span></a></h5>
           <div class="table-wrap"><table class="match-stat-table">
             <thead><tr><th>Player</th>${STAT_LABELS.map(([, label]) => `<th class="num">${label}</th>`).join('')}</tr></thead>
             <tbody>${teamStats.map((stat) => `
@@ -585,8 +583,8 @@
         ? aggregateMatchStats(match.stats)
         : match.stats.filter((stat) => String(stat.game_id) === selection);
       const heading = allMaps
-        ? '<h4>All maps</h4>'
-        : `<h4>${esc(match.games.find((game) => String(game.id) === selection)?.map_name || 'Map')}</h4>`;
+        ? '<h2 class="match-stat-map-name">All maps</h2>'
+        : `<h2 class="match-stat-map-name">${esc(match.games.find((game) => String(game.id) === selection)?.map_name || 'Map')}</h2>`;
       const note = allMaps
         ? '<p class="muted match-stat-note">Kills, deaths and assists are totals. ADR, HS%, ACS and rating are averages across maps.</p>'
         : '';
@@ -598,8 +596,14 @@
     async function showMatch(id) {
       const m = await api('GET', `/matches/${id}`);
       if (view !== 'matches') showView('matches');   // match details live in the Matches tab
-      document.getElementById('detailTitle').textContent =
-        `${m.team1} ${m.team1_score} : ${m.team2_score} ${m.team2}`;
+      const team1 = m.team1_id
+        ? `<a class="player-link match-team-link" href="teams.html?id=${encodeURIComponent(m.team1_id)}">${esc(m.team1)}<span>${teamBadge(m.team1)}</span></a>`
+        : esc(m.team1 || 'TBD');
+      const team2 = m.team2_id
+        ? `<a class="player-link match-team-link" href="teams.html?id=${encodeURIComponent(m.team2_id)}">${teamBadge(m.team2)}<span>${esc(m.team2)}</span></a>`
+        : esc(m.team2 || 'TBD');
+      document.getElementById('detailTitle').innerHTML =
+        `${team1} ${esc(m.team1_score)} : ${esc(m.team2_score)} ${team2}`;
       document.getElementById('gameRows').innerHTML = `
         <button type="button" class="map map-select" data-stat-view="all" aria-pressed="true">
           <h4>All maps</h4>
