@@ -5,6 +5,13 @@ USE matchpoint;
 -- TC03-TC06 CRUD: did the team really change in MySQL?
 SELECT * FROM teams ORDER BY id DESC;
 
+-- TC08 / TC09 browser console (NOT SQL - copy the line without the "-- ")
+-- Chrome: Cmd + Option + J, type  allow pasting  once, then paste
+-- A - fan window, create a team -> 403:
+-- await (await fetch('/teams', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:'Hack Team'})})).json()
+-- B - dev window, change a tournament -> 403:
+-- await (await fetch('/events/1', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:'x'})})).json()
+
 -- TC09 roles: role changes made by the developer
 SELECT id, username, role FROM users;
 
