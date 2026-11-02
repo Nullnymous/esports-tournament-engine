@@ -10,6 +10,8 @@
 
 
 -- ######## sql/01_schema.sql ########
+
+-- ######## sql/01_schema.sql ########
 -- =====================================================================
 -- MatchPoint - esports tournament tracker (CSS326 final project)
 -- 01_schema.sql : the tables (run FIRST in MySQL Workbench, as root)
@@ -20,7 +22,6 @@
 --   03_accounts.sql     MySQL account the web app uses
 --   04_sample_data.sql  sample data + demo logins
 -- Running 01 again resets everything, so run 02, 03 and 04 again after it.
--- Existing databases should apply 07_tournament_change_requests.sql once.
 -- =====================================================================
 DROP DATABASE IF EXISTS matchpoint;
 CREATE DATABASE matchpoint;
@@ -405,13 +406,13 @@ USE matchpoint;
 -- ---------------------------------------------------------------------
 
 INSERT INTO events (id, name, start_date, end_date) VALUES
- (1, 'SIIT Esports Cup 2026', '2026-11-01', '2026-11-30'),
- (2, 'Rangsit Winter Clash',  '2026-12-10', NULL);
+ (1, 'SIIT Esports Cup 2026', '2026-11-20', '2026-11-30'),
+ (2, 'Rangsit Winter Clash',  '2026-10-25', '2026-11-15');
 
 INSERT INTO event_stages (id, event_id, name, format) VALUES
- (1, 1, 'Group Stage', 'Round Robin'),
- (2, 1, 'Playoffs',    'Single Elim'),
- (3, 2, 'Group Stage', 'Round Robin');
+-- SIIT Esports Cup = knockout only (bracket), Rangsit Winter Clash = round robin only (table)
+ (1, 2, 'Group Stage', 'Round Robin'),
+ (2, 1, 'Playoffs',    'Single Elim');
 
 -- ---------------------------------------------------------------------
 -- Teams, and which teams play in which event
@@ -431,7 +432,7 @@ INSERT INTO teams (id, name, logo_url) VALUES
 INSERT INTO event_teams (event_id, team_id, seed, status) VALUES
  (1, 1, '1', 'active'), (1, 2, '2', 'active'), (1, 3, '3', 'active'), (1, 4, '4', 'active'),
  (1, 5, '5', 'active'), (1, 6, '6', 'active'), (1, 7, '7', 'active'), (1, 8, '8', 'active'),
- (2, 1, NULL, 'active'), (2, 3, NULL, 'active');
+ (2, 1, NULL, 'active'), (2, 2, NULL, 'active'), (2, 3, NULL, 'active'), (2, 4, NULL, 'active');
 
 -- ---------------------------------------------------------------------
 -- Players and their teams
@@ -477,7 +478,8 @@ INSERT INTO roster_membership (player_id, team_id, role, joined_at, left_at) VAL
  (12, 3, 'Sniper', '2025-06-01', '2026-03-31');
 
 -- ---------------------------------------------------------------------
--- Group stage: 2 matches played, 2 still to play
+-- Rangsit Winter Clash group stage: 4 teams, everyone plays everyone once
+-- (6 matches: 2 played, 4 still to play)
 -- ---------------------------------------------------------------------
 
 -- winner_team_id is left out on purpose: the trigger fills it in
@@ -485,7 +487,9 @@ INSERT INTO matches (id, stage_id, team1_id, team2_id, format, team1_score, team
  (1, 1, 1, 2, 'BO3', 2, 1, 'finished',  '2026-11-01 18:00:00'),
  (2, 1, 3, 4, 'BO3', 0, 2, 'finished',  '2026-11-01 20:00:00'),
  (3, 1, 1, 3, 'BO3', 0, 0, 'scheduled', '2026-11-08 18:00:00'),
- (4, 1, 2, 4, 'BO3', 0, 0, 'scheduled', '2026-11-08 20:00:00');
+ (4, 1, 2, 4, 'BO3', 0, 0, 'scheduled', '2026-11-08 20:00:00'),
+ (5, 1, 1, 4, 'BO3', 0, 0, 'scheduled', '2026-11-15 18:00:00'),
+ (6, 1, 2, 3, 'BO3', 0, 0, 'scheduled', '2026-11-15 20:00:00');
 
 -- every map of the 2 played matches, and each player's stats on it
 INSERT INTO match_games (id, match_id, map_name, team1_rounds, team2_rounds, winner_team_id, duration_seconds) VALUES

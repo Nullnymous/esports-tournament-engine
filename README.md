@@ -5,10 +5,7 @@ Run in this order:
 1. `sql/01_schema.sql` - fresh `matchpoint` database with its tables (no data)
 2. `sql/02_routines.sql` - the winner triggers, `event_standings` + `advance_winner` procedures
 3. `sql/03_accounts.sql` - `matchpoint_app` MySQL account (least privilege)
-4. `sql/04_sample_data.sql` - sample data (2 events, 8 teams, 24 players, 10 matches) + demo logins
-5. `sql/05_user_profiles.sql` - only for a database made before profile settings existed: adds `users.display_name` and `users.profile_picture_url`. Skip it after a fresh 01 (01 already has both columns)
-6. `sql/06_match_comments.sql` - adds comments to completed match history for existing databases (fresh 01 already includes the table)
-7. `sql/07_tournament_change_requests.sql` - only for an existing database: adds `events.organizer_id` + the change request table and gives old events to `admin` (fresh 01 + 04 already do this)
+4. `sql/04_sample_data.sql` - sample data (SIIT Esports Cup = playoffs bracket, Rangsit Winter Clash = group stage table; 8 teams, 24 players, 12 matches) + demo logins
 
 Running 01 again resets everything, so run 02, 03 and 04 again after it.
 **Shortcut:** `sql/reset_demo.sql` is 01-04 in one file - run it to reset the demo data in one click.
@@ -54,7 +51,7 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 | POST / PATCH / DELETE | /matches (+ /:id), /matches/:id/result (maps + stats) | owning admin |
 | GET / PATCH / DELETE | /users, /users/:id/role, /users/:id | developer |
 
-Existing databases must run `sql/07_tournament_change_requests.sql` once using a MySQL account with schema-change privileges. Events without an organizer can then be assigned by a developer from Manage → Change requests.
+Events without an organizer can be assigned by a developer from Manage → Change requests.
 
 ## 5. Project structure
 ```
@@ -67,7 +64,7 @@ routes/*.js          URL -> middleware -> controller
 controllers/*.js     SQL, always with ? placeholders
 public/              index.html (Overview / Matches / Player Stats tabs; Overview draws the bracket for playoff stages), bracket.js, settings.html, teams.html, players.html, admin.html, common.js, style.css
 public/logos/        team logos (game-icons.net, CC BY 3.0 - see CREDITS.txt)
-sql/                 01 tables · 02 triggers + procedures · 03 MySQL account · 04 sample data · reset_demo.sql (01-04 in one file) · demo_queries.sql (Workbench SELECTs) · 05-07 upgrades for old databases
+sql/                 01 tables · 02 triggers + procedures · 03 MySQL account · 04 sample data · reset_demo.sql (01-04 in one file) · demo_queries.sql (Workbench SELECTs)
 ```
 
 ## 6. Demo test cases (same order as the Demo Guide, 10 min hard stop)
@@ -91,8 +88,8 @@ If something breaks: say so, go to the next test case. If the data is messy, run
 | TC10 | 6:45 | Security | — | Type `' OR '1'='1` as username and password | "Username or password is incorrect.", no SQL error | ☐ |
 | TC11 | 7:15 | Security | — | `?` placeholders in `teamController.js`, `.env` in `.gitignore`, `03_accounts.sql` grants (no DROP/ALTER) | no credentials or string-built SQL in code | ☐ |
 | TC12 | 7:45 | Security | admin | Add a team called "Bangkok Tigers" (duplicate). Show `fail()` in `utils/http.js`. Optional: `SELECT username, password_hash FROM users` | short message, no MySQL error text · detail only in the server log · passwords are scrypt hashes | ☐ |
-| TC13 | 8:15 | Trigger | admin | Manage > Matches: match 3 -> 2 : 0, finished, Save. Re-run the matches SELECT. Then try 1 : 1 finished | `winner_team_id` filled by `trg_matches_winner_update` · draw refused by SIGNAL | ☐ |
-| TC14 | 8:50 | Stored procedure | admin | Manage > Matches: Wolves vs Panthers -> 1 : 2, finished, Save. Tournaments > Overview > Playoffs. Then `CALL event_standings(1);` | Panthers move to the semi-final by themselves (`advance_winner`, same transaction as the save) · standings come from the procedure | ☐ |
+| TC13 | 8:15 | Trigger | admin | Manage > Matches: Bangkok Tigers vs Chao Phraya Wolves (Rangsit Winter Clash) -> 2 : 0, finished, Save. Re-run the matches SELECT. Then try 1 : 1 finished | `winner_team_id` filled by `trg_matches_winner_update` · draw refused by SIGNAL | ☐ |
+| TC14 | 8:50 | Stored procedure | admin | Manage > Matches: Wolves vs Panthers -> 1 : 2, finished, Save. Tournaments > SIIT Esports Cup > Overview. Then `CALL event_standings(2);` (Rangsit Winter Clash table after TC13) | Panthers move to the semi-final by themselves (`advance_winner`, same transaction as the save) · standings come from the procedure | ☐ |
 | — | 9:30 | Wrap-up | — | "We ran 14 test cases covering all 7 criteria; all passed." | | |
 
 Extra cases if Q&A asks (not in the 10 minutes): Result form on "Siam Phoenix vs Rangsit Rockets" (maps + player stats in one transaction) · Move player beam to Rangsit Rockets (transaction) · try to finish Ayutthaya Archers vs TBD ("Both teams must be known").

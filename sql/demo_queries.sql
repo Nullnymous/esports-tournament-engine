@@ -21,8 +21,8 @@ SELECT id, team1_id, team2_id, team1_score, team2_score, status, winner_team_id 
 SELECT id, bracket_round, bracket_slot, team1_id, team2_id, team1_score, team2_score, status, winner_team_id
   FROM matches WHERE stage_id = 2 ORDER BY bracket_round, bracket_slot;
 
--- TC14 procedure: group standings
-CALL event_standings(1);
+-- TC14 procedure: Rangsit Winter Clash standings
+CALL event_standings(2);
 
 -- show the trigger and procedures exist
 SHOW TRIGGERS;

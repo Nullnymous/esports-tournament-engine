@@ -8,7 +8,6 @@
 --   03_accounts.sql     MySQL account the web app uses
 --   04_sample_data.sql  sample data + demo logins
 -- Running 01 again resets everything, so run 02, 03 and 04 again after it.
--- Existing databases should apply 07_tournament_change_requests.sql once.
 -- =====================================================================
 DROP DATABASE IF EXISTS matchpoint;
 CREATE DATABASE matchpoint;
