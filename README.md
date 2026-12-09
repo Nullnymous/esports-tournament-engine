@@ -1,4 +1,4 @@
-# MatchPoint - esports tournament tracker (CSS326 final project)
+# MatchPoint - esports tournament engine (CSS326 final project)
 
 ## 1. Set up the database (MySQL Workbench, root)
 Run in this order:
