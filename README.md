@@ -2,7 +2,7 @@
 
 ![ER Diagram](docs/er_diagram_final.png)
 
-*(Note: You can see [`docs/er_diagram_final.mmd`](docs/er_diagram_final.mmd), if the ER Diagram image is hard to read.)*
+*(Note: You can also see ER Diagram in [`docs/er_diagram_final.mmd`](docs/er_diagram_final.mmd))*
 
 ## 1. Set up the database (MySQL Workbench, root)
 Run in this order:
@@ -34,11 +34,11 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
   - Match details: read and post comments below the maps and player stats for each completed match (posting requires login)
   - Matches: every match (filter by stage / status, grouped by day), click a match for maps + player stats
   - Bracket: see below
-- `teams.html` - all teams with search; `teams.html?id=N` = team page (current players, former players from `roster_membership.left_at`, latest results, up next, events it played). Team names on the other pages link here
-- `players.html` - all players with search; `players.html?id=N` = profile (rating, ACS, ADR, K/D, team history, recent maps) + compare with another player
-- `settings.html` - signed-in users can edit their display name and profile picture URL
+- [`teams.html`](public/teams.html) - all teams with search; `teams.html?id=N` = team page (current players, former players from `roster_membership.left_at`, latest results, up next, events it played). Team names on the other pages link here
+- [`players.html`](public/players.html) - all players with search; `players.html?id=N` = profile (rating, ACS, ADR, K/D, team history, recent maps) + compare with another player
+- [`settings.html`](public/settings.html) - signed-in users can edit their display name and profile picture URL
 - Overview stage tabs show the current/latest group standings or knockout bracket for the chosen event. Knockout brackets (4/8/16 teams), both halves meet at the final, winners' path in yellow. Drawn by `public/bracket.js`.
-- `admin.html` - admins manage their own tournaments and respond to developer change requests; developers can view tournament details read-only, submit requests, assign organizers to legacy unassigned tournaments, and manage users. Players: move a player to another team. Matches: **Result** opens a form to enter every map and player stats.
+- [`admin.html`](public/admin.html) - admins manage their own tournaments and respond to developer change requests; developers can view tournament details read-only, submit requests, assign organizers to legacy unassigned tournaments, and manage users. Players: move a player to another team. Matches: **Result** opens a form to enter every map and player stats.
 
 ## 4. Routes
 | Method | Route | Who |
