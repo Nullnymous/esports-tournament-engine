@@ -6,13 +6,13 @@
 
 ## 1. Set up the database (MySQL Workbench, root)
 Run in this order:
-1. `sql/01_schema.sql` - fresh `matchpoint` database with its tables (no data)
-2. `sql/02_routines.sql` - the winner triggers, `event_standings` + `advance_winner` procedures
-3. `sql/03_accounts.sql` - `matchpoint_app` MySQL account (least privilege)
-4. `sql/04_sample_data.sql` - sample data (SIIT Esports Cup = playoffs bracket, Rangsit Winter Clash = group stage table; 8 teams, 24 players, 12 matches) + demo logins
+1. [`sql/01_schema.sql`](sql/01_schema.sql) - fresh `matchpoint` database with its tables (no data)
+2. [`sql/02_routines.sql`](sql/02_routines.sql) - the winner triggers, `event_standings` + `advance_winner` procedures
+3. [`sql/03_accounts.sql`](sql/03_accounts.sql) - `matchpoint_app` MySQL account (least privilege)
+4. [`sql/04_sample_data.sql`](sql/04_sample_data.sql) - sample data (SIIT Esports Cup = playoffs bracket, Rangsit Winter Clash = group stage table; 8 teams, 24 players, 12 matches) + demo logins
 
 Running 01 again resets everything, so run 02, 03 and 04 again after it.
-**Shortcut:** `sql/reset_demo.sql` is 01-04 in one file - run it to reset the demo data in one click.
+**Shortcut:** [`sql/reset_demo.sql`](sql/reset_demo.sql) is 01-04 in one file - run it to reset the demo data in one click.
 
 ## 2. Run the app
 ```bash
@@ -29,7 +29,7 @@ npm run dev            # http://localhost:3000  (change PORT in .env if 3000 is 
 | fan | fan12345 | user | read only |
 
 ## 3. Pages
-- `index.html` - Tournaments: pick an event, then 3 tabs (kept in the URL, e.g. `?event=1&tab=matches`)
+- [`index.html`](public/index.html) - Tournaments: pick an event, then 3 tabs (kept in the URL, e.g. `?event=1&tab=matches`)
   - Overview: scoreboard of the latest match, latest results, up next, standings + wins chart, top players, participating teams (like vlr.gg: name, big logo, seed; hover a card (tap on a phone), or **Show rosters** for all, to see the players each team had on the event's start date, from `roster_membership.joined_at` / `left_at`)
   - Match details: read and post comments below the maps and player stats for each completed match (posting requires login)
   - Matches: every match (filter by stage / status, grouped by day), click a match for maps + player stats
